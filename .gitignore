@@ -1,0 +1,42 @@
+# Python & Virtual Environment
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Django & Local Database
+db.sqlite3
+db.sqlite3-journal
+*.log
+staticfiles/
+media/
+
+# Secrets & Environment Variables
+.env
+.env.local
+
+# Test Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local scratch, temporary notes & report artifacts
+scratch/
+security_cheat_sheet.html
+*_REPORT.md
+*_REPORT.html
+CRUD_ORM_GUIDE.md
+project_guide.html
+static/report_screens/
+
