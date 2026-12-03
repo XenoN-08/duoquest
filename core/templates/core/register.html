@@ -1,0 +1,141 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Регистрация — DuoQuest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md glass-panel rounded-3xl p-8 shadow-2xl space-y-5">
+    <div class="text-center space-y-1.5">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900 border border-amber-500/30 text-3xl mb-1">
+        ⚔️
+      </div>
+      <h1 class="text-2xl font-black font-serif-header text-gold-gradient tracking-wider">DUOQUEST</h1>
+      <p class="text-xs text-slate-400">Создайте профиль игрока для совместных лобби</p>
+    </div>
+
+    {% if form.errors %}
+      <div class="p-3.5 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 text-xs space-y-1">
+        {% for error in form.non_field_errors %}
+          <div>{{ error }}</div>
+        {% endfor %}
+        {% for field in form %}
+          {% for error in field.errors %}
+            <div><strong>{{ field.label }}:</strong> {{ error }}</div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'register' %}" class="space-y-3.5 text-xs">
+      {% csrf_token %}
+
+      <div>
+        <label for="reg-username" class="block font-semibold text-slate-300 mb-1">Никнейм *</label>
+        <input type="text" id="reg-username" name="username" required autocomplete="username"
+               value="{{ form.username.value|default:'' }}"
+               placeholder="Например: CyberKnight"
+               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:border-amber-500 outline-none transition">
+        <span class="text-[10px] text-slate-500">Буквы, цифры и символы @/./+/-/_</span>
+      </div>
+
+      <div>
+        <label for="reg-email" class="block font-semibold text-slate-300 mb-1">Электронная почта (Email) *</label>
+        <input type="email" id="reg-email" name="email" required autocomplete="email"
+               value="{{ form.email.value|default:'' }}"
+               placeholder="player@example.com"
+               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:border-amber-500 outline-none transition">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="reg-platform" class="block font-semibold text-slate-300 mb-1">Платформа</label>
+          <select id="reg-platform" name="platform" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:border-amber-500 outline-none transition">
+            <option value="PC" {% if form.platform.value == 'PC' or not form.platform.value %}selected{% endif %}>PC / Steam</option>
+            <option value="PS5" {% if form.platform.value == 'PS5' %}selected{% endif %}>PlayStation 5</option>
+            <option value="XBOX" {% if form.platform.value == 'XBOX' %}selected{% endif %}>Xbox Series</option>
+            <option value="CROSS" {% if form.platform.value == 'CROSS' %}selected{% endif %}>Кроссплатформа</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="reg-discord" class="block font-semibold text-slate-300 mb-1">Discord Tag</label>
+          <input type="text" id="reg-discord" name="discord_tag"
+                 value="{{ form.discord_tag.value|default:'' }}"
+                 placeholder="Player#0001"
+                 class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white placeholder-slate-500 focus:border-amber-500 outline-none transition">
+        </div>
+      </div>
+
+      <div>
+        <label for="reg-password1" class="block font-semibold text-slate-300 mb-1">Пароль *</label>
+        <div class="relative">
+          <input type="password" id="reg-password1" name="password1" required autocomplete="new-password"
+                 placeholder="Минимум 8 символов (буквы + цифры)"
+                 oninput="updatePwdHint(this.value)"
+                 class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 pr-11 text-white placeholder-slate-500 focus:border-amber-500 outline-none transition">
+          <button type="button" onclick="togglePwd('reg-password1', this)"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 px-1.5 py-1 text-xs" title="Показать / скрыть пароль">
+            👁️
+          </button>
+        </div>
+        <div class="h-1 w-full bg-slate-800 rounded-full overflow-hidden mt-1.5">
+          <div id="reg-pwd-bar" class="h-full bg-red-500 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div id="reg-pwd-text" class="text-[10px] text-slate-500 mt-0.5">Не менее 8 символов, не только цифры</div>
+      </div>
+
+      <div>
+        <label for="reg-password2" class="block font-semibold text-slate-300 mb-1">Подтверждение пароля *</label>
+        <div class="relative">
+          <input type="password" id="reg-password2" name="password2" required autocomplete="new-password"
+                 placeholder="Повторите пароль"
+                 class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 pr-11 text-white placeholder-slate-500 focus:border-amber-500 outline-none transition">
+          <button type="button" onclick="togglePwd('reg-password2', this)"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 px-1.5 py-1 text-xs" title="Показать / скрыть пароль">
+            👁️
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="w-full gold-glow-btn font-bold py-3 rounded-xl text-xs uppercase tracking-wider transition mt-1">
+        Создать аккаунт
+      </button>
+    </form>
+
+    <div class="text-center pt-2 border-t border-slate-800 text-xs text-slate-400">
+      Уже есть аккаунт? <a href="{% url 'login' %}" class="text-amber-300 hover:underline font-semibold">Войти →</a>
+    </div>
+  </div>
+
+  <script>
+    function togglePwd(id, btn) {
+      const input = document.getElementById(id);
+      if (!input) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? '🙈' : '👁️';
+    }
+    function updatePwdHint(val) {
+      const bar = document.getElementById('reg-pwd-bar');
+      const txt = document.getElementById('reg-pwd-text');
+      let score = 0;
+      if (val.length >= 8) score++;
+      if (/[a-zA-Zа-яА-Я]/.test(val)) score++;
+      if (/\d/.test(val)) score++;
+      if (/[^a-zA-Zа-яА-Я0-9]/.test(val)) score++;
+      const widths = ['0%', '25%', '55%', '80%', '100%'];
+      const colors = ['bg-slate-700', 'bg-red-500', 'bg-amber-500', 'bg-emerald-500', 'bg-emerald-400'];
+      const labels = ['Не менее 8 символов, не только цифры', 'Слабый пароль', 'Средний пароль', 'Хороший пароль', 'Надёжный пароль'];
+      bar.style.width = val ? widths[score] : '0%';
+      bar.className = 'h-full transition-all duration-300 ' + colors[val ? score : 0];
+      txt.textContent = val ? labels[score] : labels[0];
+    }
+  </script>
+</body>
+</html>

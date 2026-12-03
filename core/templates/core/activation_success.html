@@ -1,0 +1,44 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Аккаунт активирован — DuoQuest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md glass-panel rounded-3xl p-8 shadow-2xl space-y-6 text-center">
+    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 text-4xl">
+      ✅
+    </div>
+
+    <div>
+      <h1 class="text-2xl font-black font-serif-header text-emerald-300 tracking-wide">Добро пожаловать!</h1>
+      <p class="text-xs text-slate-400 mt-1">Ваша учётная запись активирована, вы автоматически вошли в систему.</p>
+    </div>
+
+    <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 text-xs text-left space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-slate-400">Игрок:</span>
+        <span class="font-bold text-white">{{ user.username }}</span>
+      </div>
+      <div class="flex items-center justify-between">
+        <span class="text-slate-400">Стартовый бонус:</span>
+        <span class="text-amber-300 font-bold">1500 🪙 DuoCoins • 50 💎</span>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2.5">
+      <a href="{% url 'home' %}" class="w-full gold-glow-btn font-bold py-3 rounded-xl text-xs uppercase tracking-wider transition">
+        Открыть DuoQuest →
+      </a>
+      <a href="{% url 'catalog_list' %}" class="w-full bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 font-semibold py-2.5 rounded-xl text-xs transition">
+        Перейти в каталог игр и кино
+      </a>
+    </div>
+  </div>
+</body>
+</html>

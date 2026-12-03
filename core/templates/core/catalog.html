@@ -1,0 +1,999 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DuoQuest — Каталог игр, фильмов и сериалов</title>
+  <meta name="description" content="Каталог игр, фильмов и сериалов DuoQuest для совместного прохождения и просмотра.">
+
+  <!-- Tailwind CSS CDN + Unified Calm Gaming Palette -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="bg-[#05070c] text-slate-100 min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="h-[74px] border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-xl sticky top-0 z-40 px-4 md:px-8 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <a href="/" class="flex items-center gap-3 select-none group">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 p-0.5 shadow-[0_0_15px_rgba(245,158,11,0.3)] group-hover:scale-105 transition">
+          <div class="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-xl">
+            ⚔️
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-serif-header text-lg font-black tracking-wider text-gold-gradient">DUOQUEST</span>
+            <span class="text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">КАТАЛОГ</span>
+          </div>
+          <p class="text-[10px] text-slate-400 font-semibold tracking-wider">БИБЛИОТЕКА ИГР, КИНО И СЕРИАЛОВ</p>
+        </div>
+      </a>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      {% if current_user %}
+      <a href="/profile/" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 hover:border-amber-500/40 text-slate-200 hover:text-white transition flex items-center gap-2">
+        <span>👤</span>
+        <span>{{ current_user.username }}</span>
+      </a>
+      <a href="/logout/" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-red-950/50 border border-red-500/40 hover:bg-red-900/60 text-red-300 hover:text-white transition flex items-center gap-1.5">
+        <span>🚪</span>
+        <span>Выйти</span>
+      </a>
+      {% endif %}
+      <a href="/" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 hover:border-amber-500/40 text-slate-200 hover:text-white transition flex items-center gap-2">
+        <span>←</span>
+        <span>На главную</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full space-y-6">
+
+    <!-- PAGE HEADER -->
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-black font-serif-header text-white">
+          Каталог медиа DuoQuest
+        </h1>
+        <p class="text-xs md:text-sm text-slate-400 mt-1">
+          Подбирайте кооперативные игры, фильмы и сериалы по жанру, рейтингу, году выхода и количеству игроков
+        </p>
+      </div>
+      <div class="text-xs font-mono text-slate-400 flex items-center gap-2">
+        <span id="catalog-loading-indicator" class="hidden text-amber-400 animate-pulse">Обновление...</span>
+        <span>Всего в каталоге: <b id="stat-total-all" class="text-white">{{ total_all }}</b> • Найдено: <b id="stat-total-filtered" class="text-amber-400">{{ total_filtered }}</b></span>
+      </div>
+    </div>
+
+    <!-- SEARCH, FILTERS & SORTING FORM -->
+    <form method="get" action="/catalog/" id="catalog-filter-form" class="glass-panel p-5 md:p-6 rounded-3xl border border-slate-800/90 shadow-xl space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+        <!-- Text Search -->
+        <div class="md:col-span-5">
+          <label for="input-q" class="block text-[11px] font-semibold text-slate-400 mb-1.5">
+            Поиск
+          </label>
+          <div class="relative">
+            <input
+              id="input-q"
+              type="text"
+              name="q"
+              value="{{ q }}"
+              autocomplete="off"
+              placeholder="Название, жанр, описание или платформа..."
+              class="w-full bg-slate-900/95 border border-slate-700/80 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+            >
+            <span class="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
+          </div>
+        </div>
+
+        <!-- Category Filter -->
+        <div class="md:col-span-2">
+          <label for="select-type" class="block text-[11px] font-semibold text-slate-400 mb-1.5">
+            Категория
+          </label>
+          <select id="select-type" name="type" class="w-full bg-slate-900/95 border border-slate-700/80 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
+            <option value="" {% if not selected_type %}selected{% endif %}>Все категории</option>
+            <option value="games" {% if selected_type == 'games' %}selected{% endif %}>🎮 Игры</option>
+            <option value="movies" {% if selected_type == 'movies' %}selected{% endif %}>🎬 Фильмы</option>
+            <option value="series" {% if selected_type == 'series' %}selected{% endif %}>📺 Сериалы</option>
+          </select>
+        </div>
+
+        <!-- Prime Filter -->
+        <div class="md:col-span-2">
+          <label for="select-prime" class="block text-[11px] font-semibold text-slate-400 mb-1.5">
+            Статус Prime
+          </label>
+          <select id="select-prime" name="prime" class="w-full bg-slate-900/95 border border-slate-700/80 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
+            <option value="" {% if not selected_prime %}selected{% endif %}>Любой</option>
+            <option value="yes" {% if selected_prime == 'yes' %}selected{% endif %}>🔒 Требуется Prime</option>
+            <option value="no" {% if selected_prime == 'no' %}selected{% endif %}>🔓 Без Prime</option>
+          </select>
+        </div>
+
+        <!-- Sort Select -->
+        <div class="md:col-span-3">
+          <label for="select-sort" class="block text-[11px] font-semibold text-slate-400 mb-1.5">
+            Сортировка
+          </label>
+          <select id="select-sort" name="sort" class="w-full bg-slate-900/95 border border-amber-500/40 rounded-xl px-3 py-2.5 text-xs text-amber-200 font-semibold focus:border-amber-500 focus:outline-none">
+            <option value="title" {% if sort == 'title' %}selected{% endif %}>По названию (А → Я)</option>
+            <option value="-title" {% if sort == '-title' %}selected{% endif %}>По названию (Я → А)</option>
+            <option value="-rating" {% if sort == '-rating' %}selected{% endif %}>По рейтингу (сначала высокий ★)</option>
+            <option value="rating" {% if sort == 'rating' %}selected{% endif %}>По рейтингу (сначала низкий ★)</option>
+            <option value="-release_year" {% if sort == '-release_year' or sort == '-year' %}selected{% endif %}>По году выпуска (сначала новые)</option>
+            <option value="release_year" {% if sort == 'release_year' or sort == 'year' %}selected{% endif %}>По году выпуска (сначала старые)</option>
+            <option value="duration_minutes" {% if sort == 'duration_minutes' or sort == 'duration' %}selected{% endif %}>По длительности (по возрастанию)</option>
+            <option value="-duration_minutes" {% if sort == '-duration_minutes' or sort == '-duration' %}selected{% endif %}>По длительности (по убыванию)</option>
+            <option value="-max_lobby_players" {% if sort == '-max_lobby_players' or sort == '-players' %}selected{% endif %}>По макс. числу игроков</option>
+            <option value="-id" {% if sort == '-id' %}selected{% endif %}>Сначала недавно добавленные</option>
+            <option value="id" {% if sort == 'id' %}selected{% endif %}>По порядку добавления</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Range Filters Row -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 pt-1">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Рейтинг от</label>
+          <input id="input-min-rating" type="number" step="0.1" min="0" max="10" name="min_rating" value="{{ min_rating }}" placeholder="0.0" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Рейтинг до</label>
+          <input id="input-max-rating" type="number" step="0.1" min="0" max="10" name="max_rating" value="{{ max_rating }}" placeholder="10.0" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Год от</label>
+          <input id="input-min-year" type="number" min="1990" max="2030" name="min_year" value="{{ min_year }}" placeholder="2014" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Год до</label>
+          <input id="input-max-year" type="number" min="1990" max="2030" name="max_year" value="{{ max_year }}" placeholder="2025" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Игроков в лобби</label>
+          <select id="select-min-players" name="min_players" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+            <option value="" {% if not min_players %}selected{% endif %}>Любое</option>
+            <option value="2" {% if min_players == 2 %}selected{% endif %}>👥 от 2 игроков</option>
+            <option value="3" {% if min_players == 3 %}selected{% endif %}>👥 от 3 игроков</option>
+            <option value="4" {% if min_players == 4 %}selected{% endif %}>👥 от 4 игроков</option>
+            <option value="5" {% if min_players == 5 %}selected{% endif %}>👥 от 5 игроков</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">На странице</label>
+          <select id="select-size" name="size" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+            <option value="4" {% if page_size == 4 %}selected{% endif %}>4 записи</option>
+            <option value="6" {% if page_size == 6 %}selected{% endif %}>6 записей</option>
+            <option value="10" {% if page_size == 10 %}selected{% endif %}>10 записей</option>
+            <option value="20" {% if page_size == 20 %}selected{% endif %}>20 записей</option>
+          </select>
+        </div>
+
+        <div class="col-span-2 sm:col-span-1 flex items-end gap-2">
+          <input type="hidden" id="input-view-mode" name="view" value="{{ view_mode }}">
+          <button type="submit" class="w-full gold-glow-btn text-slate-950 font-extrabold py-2 px-4 rounded-xl text-xs shadow-lg">
+            Найти
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Filter Pills -->
+      <div class="pt-3 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] text-slate-400 mr-1">Подборки:</span>
+          <a href="/catalog/" data-ajax-link class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">
+            Все ({{ total_all }})
+          </a>
+          <a href="/catalog/?min_rating=9.5&sort=-rating" data-ajax-link class="px-2.5 py-1 rounded-lg text-[11px] bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition">
+            ★ Топ рейтинга (9.5+)
+          </a>
+          <a href="/catalog/?min_year=2023&max_year=2024&sort=-release_year" data-ajax-link class="px-2.5 py-1 rounded-lg text-[11px] bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition">
+            🔥 Новинки 2023–2024
+          </a>
+          <a href="/catalog/?type=games&min_players=4&sort=-rating" data-ajax-link class="px-2.5 py-1 rounded-lg text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 transition">
+            🎮 Ко-оп на 4+ игроков
+          </a>
+          <a href="/catalog/?prime=yes&sort=title" data-ajax-link class="px-2.5 py-1 rounded-lg text-[11px] bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 transition">
+            🔒 С Prime-статусом
+          </a>
+        </div>
+
+        <a id="btn-reset-filters" href="/catalog/" data-ajax-link class="{% if active_filters_count == 0 %}hidden {% endif %}px-3 py-1 rounded-lg bg-slate-900 hover:bg-red-950/50 text-slate-300 hover:text-red-300 border border-slate-800 hover:border-red-500/30 text-xs font-semibold transition">
+          ✕ Сбросить фильтры (<span id="active-filters-badge">{{ active_filters_count }}</span>)
+        </a>
+      </div>
+    </form>
+
+    <!-- DATA TABLE / CARDS DISPLAY -->
+    <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+        <div>
+          <h2 class="font-serif-header text-lg font-bold text-white">
+            Результаты поиска
+          </h2>
+          <p id="catalog-range-subtitle" class="text-xs text-slate-400 mt-0.5">
+            {% if total_filtered > 0 %}
+              Показаны <b>{{ page_obj.start_index }}–{{ page_obj.end_index }}</b> из <b>{{ total_filtered }}</b>
+            {% else %}
+              Совпадений не найдено
+            {% endif %}
+          </p>
+        </div>
+
+        <!-- View Mode Switcher -->
+        <div class="flex items-center gap-2" id="view-mode-switcher">
+          <a href="?page={{ page_obj.number }}{% if base_query_string %}&{{ base_query_string }}{% endif %}&view=table"
+             data-view-switch="table"
+             class="px-3 py-1.5 rounded-xl text-xs font-bold border transition {% if view_mode == 'table' %}bg-amber-500/20 text-amber-300 border-amber-500/40{% else %}bg-slate-900 text-slate-400 border-slate-800 hover:text-white{% endif %}">
+            📋 Таблица
+          </a>
+          <a href="?page={{ page_obj.number }}{% if base_query_string %}&{{ base_query_string }}{% endif %}&view=cards"
+             data-view-switch="cards"
+             class="px-3 py-1.5 rounded-xl text-xs font-bold border transition {% if view_mode == 'cards' %}bg-amber-500/20 text-amber-300 border-amber-500/40{% else %}bg-slate-900 text-slate-400 border-slate-800 hover:text-white{% endif %}">
+            🃏 Карточки
+          </a>
+        </div>
+      </div>
+
+      <!-- DYNAMIC CONTENT CONTAINER -->
+      <div id="catalog-dynamic-content" class="transition-opacity duration-150">
+        {% if view_mode == 'table' %}
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse" id="catalog-data-table">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 font-mono uppercase text-[10px] bg-slate-900/50">
+                <th class="py-3.5 px-3">
+                  <a href="?sort={% if sort == 'id' %}-id{% else %}id{% endif %}{% if sort_query_string %}&{{ sort_query_string }}{% endif %}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                    <span>ID</span>
+                    {% if sort == 'id' %}<span>↑</span>{% elif sort == '-id' %}<span>↓</span>{% endif %}
+                  </a>
+                </th>
+                <th class="py-3.5 px-3">Постер</th>
+                <th class="py-3.5 px-3">
+                  <a href="?sort={% if sort == 'title' %}-title{% else %}title{% endif %}{% if sort_query_string %}&{{ sort_query_string }}{% endif %}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                    <span>Название и описание</span>
+                    {% if sort == 'title' %}<span class="text-amber-400">↑</span>{% elif sort == '-title' %}<span class="text-amber-400">↓</span>{% endif %}
+                  </a>
+                </th>
+                <th class="py-3.5 px-3">Категория</th>
+                <th class="py-3.5 px-3">
+                  <a href="?sort={% if sort == '-rating' %}rating{% else %}-rating{% endif %}{% if sort_query_string %}&{{ sort_query_string }}{% endif %}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                    <span>Рейтинг</span>
+                    {% if sort == '-rating' %}<span class="text-amber-400">↓</span>{% elif sort == 'rating' %}<span class="text-amber-400">↑</span>{% endif %}
+                  </a>
+                </th>
+                <th class="py-3.5 px-3">
+                  <a href="?sort={% if sort == '-release_year' %}release_year{% else %}-release_year{% endif %}{% if sort_query_string %}&{{ sort_query_string }}{% endif %}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                    <span>Год</span>
+                    {% if sort == '-release_year' or sort == '-year' %}<span class="text-amber-400">↓</span>{% elif sort == 'release_year' or sort == 'year' %}<span class="text-amber-400">↑</span>{% endif %}
+                  </a>
+                </th>
+                <th class="py-3.5 px-3">
+                  <a href="?sort={% if sort == 'duration_minutes' %}-duration_minutes{% else %}duration_minutes{% endif %}{% if sort_query_string %}&{{ sort_query_string }}{% endif %}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                    <span>Длит.</span>
+                    {% if sort == 'duration_minutes' or sort == 'duration' %}<span class="text-amber-400">↑</span>{% elif sort == '-duration_minutes' or sort == '-duration' %}<span class="text-amber-400">↓</span>{% endif %}
+                  </a>
+                </th>
+                <th class="py-3.5 px-3">
+                  <a href="?sort={% if sort == '-max_lobby_players' %}max_lobby_players{% else %}-max_lobby_players{% endif %}{% if sort_query_string %}&{{ sort_query_string }}{% endif %}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                    <span>Лобби</span>
+                    {% if sort == '-max_lobby_players' %}<span class="text-amber-400">↓</span>{% elif sort == 'max_lobby_players' %}<span class="text-amber-400">↑</span>{% endif %}
+                  </a>
+                </th>
+                <th class="py-3.5 px-3 text-right">Действия</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">
+              {% for item in page_obj %}
+              <tr class="hover:bg-slate-900/50 transition catalog-row">
+                <td class="py-3.5 px-3 font-mono text-slate-400 font-bold">#{{ item.id }}</td>
+                <td class="py-3.5 px-3">
+                  <img src="{{ item.poster_url }}" alt="{{ item.title }}" loading="lazy" class="w-12 h-16 object-cover object-top rounded-lg border border-slate-800 bg-slate-950">
+                </td>
+                <td class="py-3.5 px-3 max-w-md">
+                  <div class="font-bold text-white text-sm">{{ item.title }}</div>
+                  <div class="text-[11px] text-amber-400/90 font-medium mt-0.5">{{ item.genres }} • <span class="text-slate-400">{{ item.platforms }}</span></div>
+                  <div class="text-[11px] text-slate-400 mt-1 line-clamp-2">{{ item.description }}</div>
+                </td>
+                <td class="py-3.5 px-3">
+                  <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono uppercase
+                    {% if item.media_type == 'games' %}bg-emerald-500/15 text-emerald-300 border border-emerald-500/30
+                    {% elif item.media_type == 'movies' %}bg-cyan-500/15 text-cyan-300 border border-cyan-500/30
+                    {% else %}bg-purple-500/15 text-purple-300 border border-purple-500/30{% endif %}">
+                    {{ item.get_media_type_display }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-3">
+                  <span class="px-2.5 py-1 rounded-lg bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 font-mono font-bold">
+                    ★ {{ item.rating }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-3 font-mono text-slate-200 font-semibold">
+                  {{ item.release_year }} г.
+                </td>
+                <td class="py-3.5 px-3 font-mono text-slate-300">
+                  {{ item.duration_minutes }} мин.
+                </td>
+                <td class="py-3.5 px-3 font-mono">
+                  <div class="text-slate-200">👥 до {{ item.max_lobby_players }} игр.</div>
+                  {% if item.requires_prime %}
+                    <span class="text-[9px] font-bold text-emerald-400 bg-emerald-500/20 px-1.5 py-0.5 rounded border border-emerald-500/30 inline-block mt-1">🔒 PRIME</span>
+                  {% else %}
+                    <span class="text-[9px] text-slate-500 inline-block mt-1">Без Prime</span>
+                  {% endif %}
+                </td>
+                <td class="py-3.5 px-3 text-right">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <button type="button" onclick="window.catalogUI.toggleLibrary({{ item.id }}, this)"
+                      class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition {% if item.id in owned_ids %}bg-emerald-500/15 text-emerald-300 border-emerald-500/30{% else %}bg-slate-900 text-slate-300 border-slate-800 hover:border-amber-500/40{% endif %}">
+                      {% if item.id in owned_ids %}✓ В библиотеке{% else %}+ В библиотеку{% endif %}
+                    </button>
+                    <button type="button" onclick="window.catalogUI.openDetailModal({{ item.id }})"
+                      class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition">
+                      Подробнее
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="9" class="py-12 text-center">
+                  <div class="max-w-md mx-auto space-y-3">
+                    <div class="text-4xl">🔍</div>
+                    <div class="text-base font-bold text-white">Ничего не найдено</div>
+                    <p class="text-xs text-slate-400">
+                      По вашему запросу и выбранным фильтрам ничего не найдено. Попробуйте изменить параметры поиска.
+                    </p>
+                    <div class="pt-2">
+                      <a href="/catalog/" data-ajax-link class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+                        <span>Сбросить фильтры</span>
+                      </a>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {% for item in page_obj %}
+          <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800/80 hover:border-amber-500/40 transition flex flex-col justify-between">
+            <div>
+              <div class="relative h-44 bg-slate-950">
+                <img src="{{ item.poster_url }}" alt="{{ item.title }}" loading="lazy" class="w-full h-full object-cover object-top">
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent"></div>
+                <div class="absolute top-3 left-3 right-3 flex items-center justify-between">
+                  <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono uppercase bg-slate-900/90 text-amber-300 border border-amber-500/30">
+                    {{ item.get_media_type_display }} • {{ item.release_year }}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-lg text-xs font-mono font-bold bg-slate-900/90 text-yellow-400 border border-yellow-500/30">
+                    ★ {{ item.rating }}
+                  </span>
+                </div>
+                <div class="absolute bottom-2 left-3 right-3">
+                  <h3 class="font-bold text-base text-white truncate">{{ item.title }}</h3>
+                  <p class="text-xs text-amber-400/90 truncate">{{ item.genres }}</p>
+                </div>
+              </div>
+              <div class="p-4 space-y-2">
+                <p class="text-xs text-slate-300 line-clamp-2">{{ item.description }}</p>
+              </div>
+            </div>
+            <div class="px-4 py-3 bg-slate-950/70 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-mono text-slate-400">👥 до {{ item.max_lobby_players }} • ⏱ {{ item.duration_minutes }} м</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="window.catalogUI.toggleLibrary({{ item.id }}, this)"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition {% if item.id in owned_ids %}bg-emerald-500/15 text-emerald-300 border-emerald-500/30{% else %}bg-slate-900 text-slate-300 border-slate-800{% endif %}">
+                  {% if item.id in owned_ids %}✓ В библиотеке{% else %}+ В библиотеку{% endif %}
+                </button>
+                <button type="button" onclick="window.catalogUI.openDetailModal({{ item.id }})"
+                  class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition">
+                  Подробнее
+                </button>
+              </div>
+            </div>
+          </div>
+          {% empty %}
+          <div class="col-span-full py-12 text-center space-y-3">
+            <div class="text-4xl">🔍</div>
+            <div class="text-base font-bold text-white">Ничего не найдено</div>
+            <a href="/catalog/" data-ajax-link class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+              Сбросить фильтры
+            </a>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- PAGINATION -->
+      <div id="catalog-pagination-wrapper">
+        {% if paginator.num_pages > 1 %}
+        <div class="pt-5 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4" id="catalog-pagination">
+          <div class="text-xs font-mono text-slate-400">
+            Страница <span class="text-white font-bold">{{ page_obj.number }}</span> из <span class="text-white font-bold">{{ paginator.num_pages }}</span>
+          </div>
+
+          <nav class="flex flex-wrap items-center gap-1.5" aria-label="Pagination">
+            {% if page_obj.has_previous %}
+              <a href="?page=1{% if base_query_string %}&{{ base_query_string }}{% endif %}" data-ajax-link
+                 class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white transition">
+                « Первая
+              </a>
+              <a href="?page={{ page_obj.previous_page_number }}{% if base_query_string %}&{{ base_query_string }}{% endif %}" data-ajax-link
+                 class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/40 text-xs font-bold text-amber-300 transition">
+                ← Назад
+              </a>
+            {% else %}
+              <span class="px-3.5 py-1.5 rounded-xl bg-slate-950 border border-slate-900 text-xs font-mono text-slate-600 cursor-not-allowed">
+                ← Назад
+              </span>
+            {% endif %}
+
+            {% for num in paginator.page_range %}
+              {% if num == page_obj.number %}
+                <span class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-mono font-black text-xs shadow">
+                  {{ num }}
+                </span>
+              {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                <a href="?page={{ num }}{% if base_query_string %}&{{ base_query_string }}{% endif %}" data-ajax-link
+                   class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white transition">
+                  {{ num }}
+                </a>
+              {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+              <a href="?page={{ page_obj.next_page_number }}{% if base_query_string %}&{{ base_query_string }}{% endif %}" data-ajax-link
+                 class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/40 text-xs font-bold text-amber-300 transition">
+                Далее →
+              </a>
+              <a href="?page={{ paginator.num_pages }}{% if base_query_string %}&{{ base_query_string }}{% endif %}" data-ajax-link
+                 class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white transition">
+                Последняя »
+              </a>
+            {% else %}
+              <span class="px-3.5 py-1.5 rounded-xl bg-slate-950 border border-slate-900 text-xs font-mono text-slate-600 cursor-not-allowed">
+                Далее →
+              </span>
+            {% endif %}
+          </nav>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: QUICK ITEM DETAILS -->
+  <div id="catalog-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 id="modal-item-title" class="font-serif-header text-base font-bold text-white">Загрузка...</h3>
+        <button type="button" onclick="window.catalogUI.closeDetailModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div id="modal-item-body" class="space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- DYNAMIC INTERFACE SCRIPT (FETCH / AJAX WITHOUT FULL PAGE RELOAD) -->
+  <script>
+    class CatalogDynamicUI {
+      constructor() {
+        this.form = document.getElementById('catalog-filter-form');
+        this.contentBox = document.getElementById('catalog-dynamic-content');
+        this.paginationBox = document.getElementById('catalog-pagination-wrapper');
+        this.loadingIndicator = document.getElementById('catalog-loading-indicator');
+        this.debounceTimer = null;
+        this.init();
+      }
+
+      init() {
+        if (!this.form) return;
+
+        // 1. Перехват отправки формы поиска/фильтрации
+        this.form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          this.loadFromForm();
+        });
+
+        // 2. Живой поиск и фильтры диапазонов с задержкой (debounce 300ms)
+        ['input-q', 'input-min-rating', 'input-max-rating', 'input-min-year', 'input-max-year'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.addEventListener('input', () => {
+              clearTimeout(this.debounceTimer);
+              this.debounceTimer = setTimeout(() => this.loadFromForm(), 300);
+            });
+          }
+        });
+
+        // 3. Мгновенная подгрузка при смене выпадающих списков
+        ['select-type', 'select-prime', 'select-sort', 'select-min-players', 'select-size'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.addEventListener('change', () => this.loadFromForm());
+          }
+        });
+
+        // 4. Делегирование кликов по ссылкам пагинации, сортировки, быстрым подборкам и переключателю вида
+        document.addEventListener('click', (e) => {
+          const viewBtn = e.target.closest('[data-view-switch]');
+          if (viewBtn) {
+            e.preventDefault();
+            const mode = viewBtn.getAttribute('data-view-switch');
+            const viewInput = document.getElementById('input-view-mode');
+            if (viewInput) viewInput.value = mode;
+            this.loadByUrl(viewBtn.getAttribute('href'));
+            return;
+          }
+
+          const ajaxLink = e.target.closest('[data-ajax-link]');
+          if (ajaxLink) {
+            e.preventDefault();
+            this.loadByUrl(ajaxLink.getAttribute('href'));
+          }
+        });
+
+        // 5. Поддержка кнопок браузера «Назад» / «Вперёд»
+        window.addEventListener('popstate', () => {
+          this.loadByUrl(window.location.pathname + window.location.search, false);
+        });
+      }
+
+      loadFromForm() {
+        const formData = new FormData(this.form);
+        const params = new URLSearchParams();
+        for (const [k, v] of formData.entries()) {
+          if (v !== null && String(v).trim() !== '') {
+            params.set(k, String(v).trim());
+          }
+        }
+        const qs = params.toString();
+        const url = '/catalog/' + (qs ? '?' + qs : '');
+        this.loadByUrl(url);
+      }
+
+      async loadByUrl(url, pushHistory = true) {
+        if (!url) return;
+        const targetUrl = url.startsWith('?') ? ('/catalog/' + url) : url;
+
+        if (this.loadingIndicator) this.loadingIndicator.classList.remove('hidden');
+        if (this.contentBox) this.contentBox.style.opacity = '0.55';
+
+        try {
+          const res = await fetch(targetUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+          });
+          if (!res.ok) throw new Error(res.status);
+          const data = await res.json();
+          if (data.status === 'ok') {
+            if (pushHistory) {
+              window.history.pushState({}, '', targetUrl);
+            }
+            this.syncFormInputs(data);
+            this.renderStatsAndHeader(data);
+            this.renderContent(data);
+            this.renderPagination(data);
+          }
+        } catch (err) {
+          this.showToast('Не удалось загрузить данные');
+        } finally {
+          if (this.loadingIndicator) this.loadingIndicator.classList.add('hidden');
+          if (this.contentBox) this.contentBox.style.opacity = '1';
+        }
+      }
+
+      syncFormInputs(data) {
+        const f = data.filters || {};
+        const setVal = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && document.activeElement !== el) el.value = val !== undefined && val !== null ? val : '';
+        };
+        setVal('input-q', f.q || '');
+        setVal('select-type', f.type || '');
+        setVal('select-prime', f.prime || '');
+        setVal('select-sort', f.sort || 'title');
+        setVal('input-min-rating', f.min_rating !== '' ? f.min_rating : '');
+        setVal('input-max-rating', f.max_rating !== '' ? f.max_rating : '');
+        setVal('input-min-year', f.min_year !== '' ? f.min_year : '');
+        setVal('input-max-year', f.max_year !== '' ? f.max_year : '');
+        setVal('select-min-players', f.min_players !== '' ? f.min_players : '');
+        setVal('select-size', data.page_size || 6);
+        setVal('input-view-mode', data.view_mode || 'table');
+
+        const resetBtn = document.getElementById('btn-reset-filters');
+        const badge = document.getElementById('active-filters-badge');
+        if (badge) badge.textContent = data.active_filters_count || 0;
+        if (resetBtn) {
+          if ((data.active_filters_count || 0) > 0) resetBtn.classList.remove('hidden');
+          else resetBtn.classList.add('hidden');
+        }
+
+        // Обновление кнопок переключателя вида
+        const baseQs = data.base_query_string ? `&${data.base_query_string}` : '';
+        document.querySelectorAll('[data-view-switch]').forEach((btn) => {
+          const mode = btn.getAttribute('data-view-switch');
+          btn.setAttribute('href', `?page=${data.page}${baseQs}&view=${mode}`);
+          if (mode === data.view_mode) {
+            btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-amber-500/20 text-amber-300 border-amber-500/40';
+          } else {
+            btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-slate-900 text-slate-400 border-slate-800 hover:text-white';
+          }
+        });
+      }
+
+      renderStatsAndHeader(data) {
+        const totalAllEl = document.getElementById('stat-total-all');
+        const totalFilteredEl = document.getElementById('stat-total-filtered');
+        const subtitleEl = document.getElementById('catalog-range-subtitle');
+
+        if (totalAllEl) totalAllEl.textContent = data.total_all;
+        if (totalFilteredEl) totalFilteredEl.textContent = data.total_filtered;
+        if (subtitleEl) {
+          if (data.total_filtered > 0) {
+            subtitleEl.innerHTML = `Показаны <b>${data.start_index}–${data.end_index}</b> из <b>${data.total_filtered}</b>`;
+          } else {
+            subtitleEl.textContent = 'Совпадений не найдено';
+          }
+        }
+      }
+
+      renderContent(data) {
+        if (!this.contentBox) return;
+        const items = data.items || [];
+        const sort = (data.filters && data.filters.sort) || 'title';
+        const sortQs = data.sort_query_string ? `&${data.sort_query_string}` : '';
+        const esc = (v) => this.escapeHtml(v);
+
+        if (items.length === 0) {
+          this.contentBox.innerHTML = `
+            <div class="py-12 text-center space-y-3">
+              <div class="text-4xl">🔍</div>
+              <div class="text-base font-bold text-white">Ничего не найдено</div>
+              <p class="text-xs text-slate-400 max-w-md mx-auto">
+                По вашему запросу и выбранным фильтрам ничего не найдено. Попробуйте изменить параметры поиска.
+              </p>
+              <div class="pt-2">
+                <a href="/catalog/" data-ajax-link class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+                  Сбросить фильтры
+                </a>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        if (data.view_mode === 'cards') {
+          const cardsHtml = items.map((item) => {
+            const btnClass = item.is_owned
+              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+              : 'bg-slate-900 text-slate-300 border-slate-800';
+            const btnText = item.is_owned ? '✓ В библиотеке' : '+ В библиотеку';
+            return `
+              <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800/80 hover:border-amber-500/40 transition flex flex-col justify-between">
+                <div>
+                  <div class="relative h-44 bg-slate-950">
+                    <img src="${esc(item.poster_url)}" alt="${esc(item.title)}" loading="lazy" class="w-full h-full object-cover object-top">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent"></div>
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between">
+                      <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono uppercase bg-slate-900/90 text-amber-300 border border-amber-500/30">
+                        ${esc(item.media_type_display)} • ${Number(item.release_year)}
+                      </span>
+                      <span class="px-2 py-0.5 rounded-lg text-xs font-mono font-bold bg-slate-900/90 text-yellow-400 border border-yellow-500/30">
+                        ★ ${esc(item.rating)}
+                      </span>
+                    </div>
+                    <div class="absolute bottom-2 left-3 right-3">
+                      <h3 class="font-bold text-base text-white truncate">${esc(item.title)}</h3>
+                      <p class="text-xs text-amber-400/90 truncate">${esc(item.genres)}</p>
+                    </div>
+                  </div>
+                  <div class="p-4 space-y-2">
+                    <p class="text-xs text-slate-300 line-clamp-2">${esc(item.description || '')}</p>
+                  </div>
+                </div>
+                <div class="px-4 py-3 bg-slate-950/70 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px]">
+                  <span class="font-mono text-slate-400">👥 до ${Number(item.max_lobby_players)} • ⏱ ${Number(item.duration_minutes)} м</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="window.catalogUI.toggleLibrary(${Number(item.id)}, this)"
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${btnClass}">
+                      ${btnText}
+                    </button>
+                    <button type="button" onclick="window.catalogUI.openDetailModal(${Number(item.id)})"
+                      class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition">
+                      Подробнее
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+          this.contentBox.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${cardsHtml}</div>`;
+          return;
+        }
+
+        // Режим таблицы
+        const rowsHtml = items.map((item) => {
+          let badgeClass = 'bg-purple-500/15 text-purple-300 border border-purple-500/30';
+          if (item.media_type === 'games') badgeClass = 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          else if (item.media_type === 'movies') badgeClass = 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+
+          const libClass = item.is_owned
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-amber-500/40';
+          const libText = item.is_owned ? '✓ В библиотеке' : '+ В библиотеку';
+
+          return `
+            <tr class="hover:bg-slate-900/50 transition catalog-row">
+              <td class="py-3.5 px-3 font-mono text-slate-400 font-bold">#${Number(item.id)}</td>
+              <td class="py-3.5 px-3">
+                <img src="${esc(item.poster_url)}" alt="${esc(item.title)}" loading="lazy" class="w-12 h-16 object-cover object-top rounded-lg border border-slate-800 bg-slate-950">
+              </td>
+              <td class="py-3.5 px-3 max-w-md">
+                <div class="font-bold text-white text-sm">${esc(item.title)}</div>
+                <div class="text-[11px] text-amber-400/90 font-medium mt-0.5">${esc(item.genres)} • <span class="text-slate-400">${esc(item.platforms)}</span></div>
+                <div class="text-[11px] text-slate-400 mt-1 line-clamp-2">${esc(item.description || '')}</div>
+              </td>
+              <td class="py-3.5 px-3">
+                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono uppercase ${badgeClass}">
+                  ${esc(item.media_type_display)}
+                </span>
+              </td>
+              <td class="py-3.5 px-3">
+                <span class="px-2.5 py-1 rounded-lg bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 font-mono font-bold">
+                  ★ ${esc(item.rating)}
+                </span>
+              </td>
+              <td class="py-3.5 px-3 font-mono text-slate-200 font-semibold">${Number(item.release_year)} г.</td>
+              <td class="py-3.5 px-3 font-mono text-slate-300">${Number(item.duration_minutes)} мин.</td>
+              <td class="py-3.5 px-3 font-mono">
+                <div class="text-slate-200">👥 до ${Number(item.max_lobby_players)} игр.</div>
+                ${item.requires_prime
+                  ? '<span class="text-[9px] font-bold text-emerald-400 bg-emerald-500/20 px-1.5 py-0.5 rounded border border-emerald-500/30 inline-block mt-1">🔒 PRIME</span>'
+                  : '<span class="text-[9px] text-slate-500 inline-block mt-1">Без Prime</span>'}
+              </td>
+              <td class="py-3.5 px-3 text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <button type="button" onclick="window.catalogUI.toggleLibrary(${Number(item.id)}, this)"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition ${libClass}">
+                    ${libText}
+                  </button>
+                  <button type="button" onclick="window.catalogUI.openDetailModal(${Number(item.id)})"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition">
+                    Подробнее
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        const arrow = (asc, desc) => sort === asc ? '<span class="text-amber-400">↑</span>' : (sort === desc ? '<span class="text-amber-400">↓</span>' : '');
+
+        this.contentBox.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse" id="catalog-data-table">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400 font-mono uppercase text-[10px] bg-slate-900/50">
+                  <th class="py-3.5 px-3">
+                    <a href="?sort=${sort === 'id' ? '-id' : 'id'}${sortQs}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                      <span>ID</span>${arrow('id', '-id')}
+                    </a>
+                  </th>
+                  <th class="py-3.5 px-3">Постер</th>
+                  <th class="py-3.5 px-3">
+                    <a href="?sort=${sort === 'title' ? '-title' : 'title'}${sortQs}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                      <span>Название и описание</span>${arrow('title', '-title')}
+                    </a>
+                  </th>
+                  <th class="py-3.5 px-3">Категория</th>
+                  <th class="py-3.5 px-3">
+                    <a href="?sort=${sort === '-rating' ? 'rating' : '-rating'}${sortQs}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                      <span>Рейтинг</span>${arrow('rating', '-rating')}
+                    </a>
+                  </th>
+                  <th class="py-3.5 px-3">
+                    <a href="?sort=${sort === '-release_year' ? 'release_year' : '-release_year'}${sortQs}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                      <span>Год</span>${arrow('release_year', '-release_year')}
+                    </a>
+                  </th>
+                  <th class="py-3.5 px-3">
+                    <a href="?sort=${sort === 'duration_minutes' ? '-duration_minutes' : 'duration_minutes'}${sortQs}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                      <span>Длит.</span>${arrow('duration_minutes', '-duration_minutes')}
+                    </a>
+                  </th>
+                  <th class="py-3.5 px-3">
+                    <a href="?sort=${sort === '-max_lobby_players' ? 'max_lobby_players' : '-max_lobby_players'}${sortQs}" data-ajax-link class="hover:text-amber-300 flex items-center gap-1">
+                      <span>Лобби</span>${arrow('max_lobby_players', '-max_lobby_players')}
+                    </a>
+                  </th>
+                  <th class="py-3.5 px-3 text-right">Действия</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      renderPagination(data) {
+        if (!this.paginationBox) return;
+        if (!data.num_pages || data.num_pages <= 1) {
+          this.paginationBox.innerHTML = '';
+          return;
+        }
+
+        const baseQs = data.base_query_string ? `&${data.base_query_string}` : '';
+        let pagesHtml = '';
+
+        for (const num of data.page_range) {
+          if (num === data.page) {
+            pagesHtml += `<span class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-mono font-black text-xs shadow">${num}</span>`;
+          } else if (num > data.page - 3 && num < data.page + 3) {
+            pagesHtml += `<a href="?page=${num}${baseQs}" data-ajax-link class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white transition">${num}</a>`;
+          }
+        }
+
+        const prevHtml = data.has_previous
+          ? `<a href="?page=1${baseQs}" data-ajax-link class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white transition">« Первая</a>
+             <a href="?page=${data.previous_page_number}${baseQs}" data-ajax-link class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/40 text-xs font-bold text-amber-300 transition">← Назад</a>`
+          : `<span class="px-3.5 py-1.5 rounded-xl bg-slate-950 border border-slate-900 text-xs font-mono text-slate-600 cursor-not-allowed">← Назад</span>`;
+
+        const nextHtml = data.has_next
+          ? `<a href="?page=${data.next_page_number}${baseQs}" data-ajax-link class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/40 text-xs font-bold text-amber-300 transition">Далее →</a>
+             <a href="?page=${data.num_pages}${baseQs}" data-ajax-link class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white transition">Последняя »</a>`
+          : `<span class="px-3.5 py-1.5 rounded-xl bg-slate-950 border border-slate-900 text-xs font-mono text-slate-600 cursor-not-allowed">Далее →</span>`;
+
+        this.paginationBox.innerHTML = `
+          <div class="pt-5 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4" id="catalog-pagination">
+            <div class="text-xs font-mono text-slate-400">
+              Страница <span class="text-white font-bold">${data.page}</span> из <span class="text-white font-bold">${data.num_pages}</span>
+            </div>
+            <nav class="flex flex-wrap items-center gap-1.5" aria-label="Pagination">
+              ${prevHtml}
+              ${pagesHtml}
+              ${nextHtml}
+            </nav>
+          </div>
+        `;
+      }
+
+      // Экранирование HTML-спецсимволов для защиты от DOM XSS при динамическом рендере (Лекция 12)
+      escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      getCsrfToken() {
+        const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/);
+        return match ? decodeURIComponent(match[1]) : '';
+      }
+
+      // Динамическое добавление/удаление из библиотеки без перезагрузки страницы
+      async toggleLibrary(mediaId, btnEl) {
+        if (btnEl) btnEl.disabled = true;
+        try {
+          const res = await fetch(`/api/settings/library/${mediaId}/toggle/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': this.getCsrfToken()
+            },
+            body: JSON.stringify({ media_id: mediaId })
+          });
+          if (!res.ok) throw new Error(res.status);
+          const data = await res.json();
+          if (data.status === 'ok') {
+            if (data.is_owned) {
+              btnEl.textContent = '✓ В библиотеке';
+              btnEl.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+              this.showToast(`«${data.title}» добавлено в библиотеку`);
+            } else {
+              btnEl.textContent = '+ В библиотеку';
+              btnEl.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition bg-slate-900 text-slate-300 border-slate-800 hover:border-amber-500/40';
+              this.showToast(`«${data.title}» убрано из библиотеки`);
+            }
+          }
+        } catch (err) {
+          this.showToast('Не удалось обновить данные');
+        } finally {
+          if (btnEl) btnEl.disabled = false;
+        }
+      }
+
+      // Динамическая подгрузка подробностей тайтла в модальное окно
+      async openDetailModal(mediaId) {
+        const modal = document.getElementById('catalog-detail-modal');
+        const titleEl = document.getElementById('modal-item-title');
+        const bodyEl = document.getElementById('modal-item-body');
+        if (!modal || !bodyEl) return;
+
+        modal.classList.remove('hidden');
+        titleEl.textContent = 'Загрузка…';
+        bodyEl.textContent = 'Загрузка…';
+
+        try {
+          const res = await fetch(`/api/media/${mediaId}/`);
+          if (!res.ok) throw new Error(res.status);
+          const data = await res.json();
+          if (data.status === 'ok' && data.item) {
+            const item = data.item;
+            const esc = (v) => this.escapeHtml(v);
+            titleEl.textContent = item.title;
+            const trophiesHtml = (item.trophies || []).map((t) => `
+              <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="text-base">${esc(t.icon_emoji)}</span>
+                  <div>
+                    <div class="font-bold text-white text-xs">${esc(t.title)}</div>
+                    <div class="text-[10px] text-slate-400">${esc(t.condition_desc)}</div>
+                  </div>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">${esc(t.tier_display)}</span>
+              </div>
+            `).join('') || '<div class="text-slate-500 italic">Трофеи отсутствуют</div>';
+
+            bodyEl.innerHTML = `
+              <div class="flex gap-4 items-start">
+                <img src="${esc(item.poster_url)}" alt="${esc(item.title)}" class="w-24 h-36 object-cover object-top rounded-xl border border-slate-700 bg-slate-950 flex-shrink-0">
+                <div class="space-y-1.5 flex-1">
+                  <div class="text-amber-400 font-semibold">${esc(item.genres)} • ${Number(item.release_year)} г.</div>
+                  <div class="text-slate-300">Платформы: ${esc(item.platforms)}</div>
+                  <div class="text-yellow-400 font-bold">Рейтинг: ★ ${esc(item.rating)} / 10</div>
+                  <div class="text-slate-400">Игроков в лобби: до ${Number(item.max_lobby_players)} • Длительность: ${Number(item.duration_minutes)} мин.</div>
+                </div>
+              </div>
+              <p class="text-slate-300 leading-relaxed pt-2 border-t border-slate-800">${esc(item.description || '')}</p>
+              <div class="space-y-1.5 pt-2 border-t border-slate-800">
+                <div class="font-bold text-amber-300">Достижения и трофеи (${(item.trophies || []).length}):</div>
+                <div class="space-y-1.5">${trophiesHtml}</div>
+              </div>
+            `;
+          }
+        } catch (err) {
+          bodyEl.textContent = 'Не удалось загрузить данные';
+        }
+      }
+
+      closeDetailModal() {
+        document.getElementById('catalog-detail-modal')?.classList.add('hidden');
+      }
+
+      showToast(msg) {
+        const toast = document.createElement('div');
+        toast.className = 'fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 border border-amber-500/40 text-xs font-semibold text-amber-200 shadow-xl transition-opacity duration-200';
+        toast.textContent = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 200);
+        }, 2200);
+      }
+    }
+
+    window.catalogUI = new CatalogDynamicUI();
+  </script>
+</body>
+</html>

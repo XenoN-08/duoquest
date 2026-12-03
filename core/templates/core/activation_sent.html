@@ -1,0 +1,46 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Подтверждение Email — DuoQuest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md glass-panel rounded-3xl p-8 shadow-2xl space-y-6">
+    <div class="text-center space-y-2">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900 border border-amber-500/30 text-3xl mb-1">
+        ✉️
+      </div>
+      <h1 class="text-2xl font-black font-serif-header text-gold-gradient tracking-wide">Подтвердите Email</h1>
+      <p class="text-xs text-slate-400">Остался один шаг до активации вашего аккаунта</p>
+    </div>
+
+    <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 text-xs space-y-2.5">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <span class="text-slate-400">Игрок:</span>
+        <span class="font-bold text-white">{{ user.username }}</span>
+      </div>
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <span class="text-slate-400">Email:</span>
+        <span class="font-semibold text-amber-300">{{ email }}</span>
+      </div>
+      <div class="flex items-center justify-between">
+        <span class="text-slate-400">Статус:</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold text-[11px] border border-amber-500/30">Ожидает подтверждения</span>
+      </div>
+    </div>
+
+    <a href="{{ activation_url }}" class="block w-full gold-glow-btn font-bold py-3 rounded-xl text-xs uppercase tracking-wider text-center transition">
+      Подтвердить и войти в аккаунт →
+    </a>
+
+    <div class="text-center text-xs text-slate-500">
+      <a href="{% url 'login' %}" class="hover:text-slate-300 transition">← Вернуться на страницу входа</a>
+    </div>
+  </div>
+</body>
+</html>

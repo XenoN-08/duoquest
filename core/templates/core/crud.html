@@ -1,0 +1,794 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DuoQuest — Панель CRUD через Django ORM</title>
+  <meta name="description" content="Лабораторная работа / Модуль: Реализация CRUD через ORM выбранного фреймворка (Django ORM). Полное управление моделями MediaItem, Room и Trophy.">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <style>
+    .orm-code-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(24, 30, 44, 0.85);
+      border: 1px solid rgba(212, 176, 131, 0.25);
+      color: #d4b083;
+    }
+  </style>
+</head>
+<body class="bg-[#05070c] text-slate-100 min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="h-[74px] border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-xl sticky top-0 z-40 px-4 md:px-8 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <a href="/" class="flex items-center gap-3 select-none group">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 p-0.5 shadow-[0_0_15px_rgba(245,158,11,0.3)] group-hover:scale-105 transition">
+          <div class="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-xl">
+            ⚔️
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-serif-header text-lg font-black tracking-wider text-gold-gradient">DUOQUEST</span>
+            <span class="text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">ORM CRUD</span>
+          </div>
+          <p class="text-[10px] text-slate-400 font-semibold tracking-wider">DJANGO ORM CONTROL PANEL</p>
+        </div>
+      </a>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <a href="/catalog/" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/15 border border-amber-500/40 hover:bg-amber-500/25 text-amber-300 transition flex items-center gap-2">
+        <span>🔍</span>
+        <span>Каталог</span>
+      </a>
+      <a href="/" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 hover:border-amber-500/40 text-slate-200 hover:text-white transition flex items-center gap-2">
+        <span>←</span>
+        <span>Вернуться в DuoQuest</span>
+      </a>
+      {% if request.user.is_staff %}
+      <a href="/admin/" target="_blank" class="px-3.5 py-2 rounded-xl bg-red-950/40 border border-red-500/30 text-xs text-red-300 hover:text-white transition">
+        🛡️ Django Admin
+      </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full space-y-8">
+
+    <!-- HERO / RUBRIC BANNER -->
+    <div class="glass-panel p-6 md:p-8 rounded-3xl border border-slate-800/90 relative overflow-hidden shadow-2xl">
+      <div class="absolute -right-24 -top-24 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="max-w-3xl space-y-3 relative z-10">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30">
+            Лабораторная работа
+          </span>
+          <span class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-xl border border-emerald-500/30">
+            Реализация CRUD через ORM выбранного фреймворка (Django ORM)
+          </span>
+        </div>
+
+        <h1 class="text-2xl md:text-4xl font-black font-serif-header text-white">
+          Управление Каталогом и Сущностями через Django ORM
+        </h1>
+
+        <p class="text-xs md:text-sm text-slate-300 leading-relaxed">
+          Этот раздел демонстрирует реализацию всех четырёх операций <b>CRUD (Create, Read, Update, Delete)</b> над основной сущностью платформы <code class="text-amber-300 font-mono">MediaItem</code> (Игры, Фильмы, Сериалы), а также связанными сущностями <code class="text-amber-300 font-mono">Room</code> и <code class="text-amber-300 font-mono">Trophy</code> с помощью стандартных методов <b>Django ORM</b>.
+        </p>
+
+        <!-- ORM Operations Cheat-Sheet -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div class="text-[10px] text-emerald-400 font-mono font-bold">[C] CREATE</div>
+            <div class="text-[11px] text-slate-300 font-mono mt-0.5 truncate">Model.objects.create()</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div class="text-[10px] text-cyan-400 font-mono font-bold">[R] READ</div>
+            <div class="text-[11px] text-slate-300 font-mono mt-0.5 truncate">.all(), .filter(), .get()</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div class="text-[10px] text-amber-400 font-mono font-bold">[U] UPDATE</div>
+            <div class="text-[11px] text-slate-300 font-mono mt-0.5 truncate">instance.save(), .update()</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div class="text-[10px] text-red-400 font-mono font-bold">[D] DELETE</div>
+            <div class="text-[11px] text-slate-300 font-mono mt-0.5 truncate">instance.delete()</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATS COUNTERS -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800/80">
+        <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Всего тайтлов</div>
+        <div id="stat-total-media" class="text-2xl font-black text-white mt-1">{{ media_count }}</div>
+        <div class="text-[9px] text-amber-400/80 font-mono">MediaItem.objects.count()</div>
+      </div>
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800/80">
+        <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Ко-оп Игры</div>
+        <div class="text-2xl font-black text-amber-400 mt-1">{{ games_count }}</div>
+        <div class="text-[9px] text-slate-500 font-mono">.filter(type='games')</div>
+      </div>
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800/80">
+        <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Фильмы</div>
+        <div class="text-2xl font-black text-cyan-400 mt-1">{{ movies_count }}</div>
+        <div class="text-[9px] text-slate-500 font-mono">.filter(type='movies')</div>
+      </div>
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800/80">
+        <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Сериалы</div>
+        <div class="text-2xl font-black text-purple-400 mt-1">{{ series_count }}</div>
+        <div class="text-[9px] text-slate-500 font-mono">.filter(type='series')</div>
+      </div>
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800/80">
+        <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Ко-оп Лобби</div>
+        <div class="text-2xl font-black text-emerald-400 mt-1">{{ rooms_count }}</div>
+        <div class="text-[9px] text-slate-500 font-mono">Room.objects.count()</div>
+      </div>
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800/80">
+        <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Трофеи</div>
+        <div class="text-2xl font-black text-yellow-300 mt-1">{{ trophies_count }}</div>
+        <div class="text-[9px] text-slate-500 font-mono">Trophy.objects.count()</div>
+      </div>
+    </div>
+
+    <!-- CRUD CONTROL TOOLBAR -->
+    <div class="glass-panel p-5 rounded-3xl border border-slate-800/90 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Search & Filter Controls -->
+        <div class="flex flex-wrap items-center gap-3 flex-1">
+          <div class="relative flex-1 min-w-[220px]">
+            <input id="crud-search-input" type="text" placeholder="Поиск по названию или жанру (ORM Q filter)..." class="w-full bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none">
+            <span class="absolute right-3 top-2.5 text-xs text-slate-500">🔍</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+            <button data-filter-type="" class="crud-type-btn active px-3 py-1 rounded-lg text-xs font-bold transition bg-amber-500/20 text-amber-300 border border-amber-500/30">Все (All)</button>
+            <button data-filter-type="games" class="crud-type-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Игры</button>
+            <button data-filter-type="movies" class="crud-type-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Фильмы</button>
+            <button data-filter-type="series" class="crud-type-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Сериалы</button>
+          </div>
+
+          <input id="crud-min-rating" type="number" step="0.1" min="0" max="10" placeholder="Рейтинг от..." class="w-28 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none">
+
+          <select id="crud-sort-select" class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-amber-200 focus:border-amber-500 focus:outline-none">
+            <option value="-id">Сорт: Новые (#ID ↓)</option>
+            <option value="title">Название (А → Я)</option>
+            <option value="-title">Название (Я → А)</option>
+            <option value="-rating">Рейтинг (★ убыв.)</option>
+            <option value="rating">Рейтинг (★ возр.)</option>
+            <option value="-release_year">Год (сначала новые)</option>
+            <option value="release_year">Год (сначала старые)</option>
+          </select>
+        </div>
+
+        <!-- Create Button -->
+        <button id="btn-open-create-modal" class="gold-glow-btn text-slate-950 font-extrabold px-5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg">
+          <span class="text-sm font-black">+</span>
+          <span>Добавить тайтл (Create via ORM)</span>
+        </button>
+      </div>
+
+      <!-- Live ORM Activity Log Toast Banner -->
+      <div id="orm-live-log" class="p-3 rounded-xl bg-slate-950/80 border border-amber-500/30 flex items-center justify-between text-xs font-mono">
+        <div class="flex items-center gap-2 text-amber-300">
+          <span class="animate-pulse">⚡</span>
+          <span class="text-slate-400">Последняя операция ORM:</span>
+          <span id="orm-log-text" class="text-emerald-400 font-bold">MediaItem.objects.all().prefetch_related('trophies') [Загружено {{ media_count }} записей]</span>
+        </div>
+        <span class="text-[10px] text-slate-500">Status 200 OK</span>
+      </div>
+    </div>
+
+    <!-- CRUD ITEMS TABLE & CARDS -->
+    <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800/80">
+        <h2 class="font-serif-header text-lg font-bold text-white flex items-center gap-2">
+          <span>📋</span>
+          <span>Записи в базе данных SQLite через Django ORM</span>
+        </h2>
+        <span id="crud-items-counter" class="text-xs font-mono text-slate-400">Найдено: {{ media_count }}</span>
+      </div>
+
+      <div class="overflow-x-auto mt-4">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400 font-mono uppercase text-[10px]">
+              <th class="py-3 px-3">ID</th>
+              <th class="py-3 px-3">Постер</th>
+              <th class="py-3 px-3">Название & Жанры</th>
+              <th class="py-3 px-3">Тип</th>
+              <th class="py-3 px-3">Рейтинг</th>
+              <th class="py-3 px-3">Игроков / Prime</th>
+              <th class="py-3 px-3">Трофеи</th>
+              <th class="py-3 px-3 text-right">Действия (CRUD)</th>
+            </tr>
+          </thead>
+          <tbody id="crud-table-body" class="divide-y divide-slate-800/60">
+            <!-- Rendered by JS or initial template loop -->
+            {% for item in media_items %}
+            <tr id="row-media-{{ item.id }}" class="hover:bg-slate-900/40 transition">
+              <td class="py-3 px-3 font-mono text-slate-400 font-bold">#{{ item.id }}</td>
+              <td class="py-3 px-3">
+                <img src="{{ item.poster_url }}" class="w-12 h-16 object-cover rounded-lg border border-slate-800 bg-slate-950">
+              </td>
+              <td class="py-3 px-3 max-w-xs">
+                <div class="font-bold text-white text-sm truncate">{{ item.title }}</div>
+                <div class="text-[11px] text-amber-400/90 truncate">{{ item.genres }}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">{{ item.platforms }} • {{ item.release_year }} г.</div>
+              </td>
+              <td class="py-3 px-3">
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono uppercase
+                  {% if item.media_type == 'games' %}bg-emerald-500/15 text-emerald-300 border border-emerald-500/30
+                  {% elif item.media_type == 'movies' %}bg-cyan-500/15 text-cyan-300 border border-cyan-500/30
+                  {% else %}bg-purple-500/15 text-purple-300 border border-purple-500/30{% endif %}">
+                  {{ item.media_type_display }}
+                </span>
+              </td>
+              <td class="py-3 px-3">
+                <span class="text-yellow-400 font-bold font-mono">★ {{ item.rating }}</span>
+              </td>
+              <td class="py-3 px-3 font-mono">
+                <div>👥 до {{ item.max_lobby_players }}</div>
+                {% if item.requires_prime %}
+                <span class="text-[9px] font-bold text-emerald-400 bg-emerald-500/20 px-1.5 py-0.5 rounded border border-emerald-500/30 inline-block mt-0.5">PRIME</span>
+                {% endif %}
+              </td>
+              <td class="py-3 px-3 font-mono text-slate-300">
+                <span class="text-amber-400">🏆 {{ item.trophies|length }}</span>
+              </td>
+              <td class="py-3 px-3 text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <button onclick="window.crudManager.viewDetail({{ item.id }})" title="Read: детальный просмотр" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-600 text-slate-300 hover:text-white transition">
+                    👁️ Просмотр
+                  </button>
+                  <button onclick="window.crudManager.openEditModal({{ item.id }})" title="Update: редактировать через ORM" class="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-amber-300 transition font-medium">
+                    ✏️ Изменить
+                  </button>
+                  <button onclick="window.crudManager.deleteItem({{ item.id }}, '{{ item.title|escapejs }}')" title="Delete: удалить через ORM" class="px-2.5 py-1.5 rounded-lg bg-red-950/30 border border-red-500/30 hover:bg-red-900/40 text-red-300 transition font-medium">
+                    🗑️ Удалить
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CODE EXPLANATION ACCORDION FOR UNIVERSITY REPORT -->
+    <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 space-y-4">
+      <h3 class="font-serif-header text-base font-bold text-white flex items-center gap-2">
+        <span>📖</span>
+        <span>Листинг методов Django ORM (для отчёта и преподавателя)</span>
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+          <div class="text-emerald-400 font-bold">1. Создание (Create via ORM)</div>
+          <p class="text-slate-400 text-[11px] font-sans">Создание нового объекта и сохранение в SQLite:</p>
+          <pre class="text-slate-300 bg-slate-900 p-2.5 rounded-xl overflow-x-auto">item = MediaItem.objects.create(
+    title="S.T.A.L.K.E.R. 2",
+    media_type="games",
+    rating=9.2,
+    genres="Shooter / RPG",
+    max_lobby_players=4
+)</pre>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+          <div class="text-cyan-400 font-bold">2. Чтение (Read via ORM)</div>
+          <p class="text-slate-400 text-[11px] font-sans">Выборка, фильтрация и предзагрузка связей:</p>
+          <pre class="text-slate-300 bg-slate-900 p-2.5 rounded-xl overflow-x-auto">items = MediaItem.objects.filter(
+    media_type="games"
+).prefetch_related('trophies').order_by('-rating')
+item = get_object_or_404(MediaItem, id=1)</pre>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+          <div class="text-amber-400 font-bold">3. Обновление (Update via ORM)</div>
+          <p class="text-slate-400 text-[11px] font-sans">Изменение полей экземпляра и сохранение в БД:</p>
+          <pre class="text-slate-300 bg-slate-900 p-2.5 rounded-xl overflow-x-auto">item = MediaItem.objects.get(id=item_id)
+item.title = "Обновленное название"
+item.rating = 9.8
+item.save()</pre>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+          <div class="text-red-400 font-bold">4. Удаление (Delete via ORM)</div>
+          <p class="text-slate-400 text-[11px] font-sans">Каскадное удаление записи из базы данных:</p>
+          <pre class="text-slate-300 bg-slate-900 p-2.5 rounded-xl overflow-x-auto">item = MediaItem.objects.get(id=item_id)
+item.delete()
+# Либо массовое:
+MediaItem.objects.filter(id=item_id).delete()</pre>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- CREATE / EDIT MODAL -->
+  <div id="crud-item-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-2xl glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 id="crud-modal-title" class="font-serif-header text-lg font-bold text-white flex items-center gap-2">
+            <span>✨</span>
+            <span>Создание нового тайтла (Create via ORM)</span>
+          </h3>
+          <p id="crud-modal-sub" class="text-[11px] text-amber-400/90 font-mono">MediaItem.objects.create(...)</p>
+        </div>
+        <button id="btn-close-crud-modal" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form id="form-crud-item" class="space-y-4">
+        <input type="hidden" id="crud-input-id" value="">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Title -->
+          <div class="space-y-1 sm:col-span-2">
+            <label class="text-xs font-bold text-slate-300">Название тайтла *</label>
+            <input type="text" id="crud-input-title" required placeholder="Например: Cyberpunk 2077, Dune Part 2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Media Type -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">Категория / Тип *</label>
+            <select id="crud-input-type" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+              <option value="games">Игра (games)</option>
+              <option value="movies">Фильм (movies)</option>
+              <option value="series">Сериал (series)</option>
+            </select>
+          </div>
+
+          <!-- Rating -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">Рейтинг (1.0 - 10.0)</label>
+            <input type="number" step="0.1" min="1.0" max="10.0" id="crud-input-rating" value="8.5" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Genres -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">Жанры</label>
+            <input type="text" id="crud-input-genres" placeholder="RPG / Action / Sci-Fi" value="Action / Adventure" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Release Year -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">Год выхода</label>
+            <input type="number" id="crud-input-year" value="2024" min="1980" max="2030" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Duration / Hours -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">Длительность (мин)</label>
+            <input type="number" id="crud-input-duration" value="120" min="1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Max lobby players -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">Макс. игроков в лобби</label>
+            <input type="number" id="crud-input-players" value="5" min="1" max="32" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Platforms -->
+          <div class="space-y-1 sm:col-span-2">
+            <label class="text-xs font-bold text-slate-300">Платформы</label>
+            <input type="text" id="crud-input-platforms" value="PC, PS5, Xbox Series X" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Poster URL -->
+          <div class="space-y-1 sm:col-span-2">
+            <label class="text-xs font-bold text-slate-300">URL постера (картинка)</label>
+            <input type="url" id="crud-input-poster" placeholder="https://images.unsplash.com/..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Description -->
+          <div class="space-y-1 sm:col-span-2">
+            <label class="text-xs font-bold text-slate-300">Описание сюжета / геймплея</label>
+            <textarea id="crud-input-desc" rows="3" placeholder="Краткое описание для карточки подбора..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"></textarea>
+          </div>
+
+          <!-- Checkboxes -->
+          <div class="flex items-center gap-6 sm:col-span-2 pt-2">
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+              <input type="checkbox" id="crud-input-prime" class="rounded bg-slate-900 border-slate-700 text-amber-500">
+              <span>Требуется CS Prime лицензия</span>
+            </label>
+
+            <label id="crud-auto-trophies-container" class="flex items-center gap-2 cursor-pointer text-xs text-amber-300">
+              <input type="checkbox" id="crud-input-auto-trophies" checked class="rounded bg-slate-900 border-slate-700 text-amber-500">
+              <span>Автоматически создать 2 трофея (ORM)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+          <button type="button" id="btn-cancel-crud" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 transition">
+            Отмена
+          </button>
+          <button type="submit" id="btn-submit-crud" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-2.5 rounded-xl text-xs shadow-lg">
+            Сохранить через Django ORM
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- READ DETAIL MODAL -->
+  <div id="crud-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-serif-header text-base font-bold text-white flex items-center gap-2">
+          <span>👁️</span>
+          <span>Детальная информация объекта (Read via ORM)</span>
+        </h3>
+        <button id="btn-close-detail-modal" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <div id="detail-modal-body" class="space-y-4 text-xs">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Client-side CRUD controller -->
+  <script>
+    class CrudManager {
+      constructor(initialItems) {
+        this.items = initialItems || [];
+        this.currentFilterType = '';
+        this.init();
+      }
+
+      init() {
+        this.bindEvents();
+      }
+
+      bindEvents() {
+        // Search
+        document.getElementById('crud-search-input')?.addEventListener('input', (e) => {
+          this.filterItems(e.target.value.trim().toLowerCase());
+        });
+        document.getElementById('crud-min-rating')?.addEventListener('input', () => {
+          this.filterItems(document.getElementById('crud-search-input')?.value.trim().toLowerCase() || '');
+        });
+        document.getElementById('crud-sort-select')?.addEventListener('change', () => {
+          this.filterItems(document.getElementById('crud-search-input')?.value.trim().toLowerCase() || '');
+        });
+
+        // Filter pills
+        document.querySelectorAll('.crud-type-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.crud-type-btn').forEach(b => {
+              b.className = "crud-type-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition";
+            });
+            btn.className = "crud-type-btn active px-3 py-1 rounded-lg text-xs font-bold transition bg-amber-500/20 text-amber-300 border border-amber-500/30";
+            this.currentFilterType = btn.dataset.filterType;
+            this.filterItems(document.getElementById('crud-search-input')?.value.trim().toLowerCase() || '');
+          });
+        });
+
+        // Open create modal
+        document.getElementById('btn-open-create-modal')?.addEventListener('click', () => {
+          this.openCreateModal();
+        });
+
+        // Close modal
+        document.getElementById('btn-close-crud-modal')?.addEventListener('click', () => {
+          document.getElementById('crud-item-modal')?.classList.add('hidden');
+        });
+        document.getElementById('btn-cancel-crud')?.addEventListener('click', () => {
+          document.getElementById('crud-item-modal')?.classList.add('hidden');
+        });
+        document.getElementById('btn-close-detail-modal')?.addEventListener('click', () => {
+          document.getElementById('crud-detail-modal')?.classList.add('hidden');
+        });
+
+        // Form submit
+        document.getElementById('form-crud-item')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          this.saveItem();
+        });
+      }
+
+      logOrm(text) {
+        const logEl = document.getElementById('orm-log-text');
+        if (logEl) {
+          logEl.textContent = text;
+        }
+      }
+
+      openCreateModal() {
+        document.getElementById('crud-modal-title').innerHTML = `<span>✨</span><span>Создание тайтла (Create via ORM)</span>`;
+        document.getElementById('crud-modal-sub').textContent = "MediaItem.objects.create(...)";
+        document.getElementById('crud-input-id').value = "";
+        document.getElementById('crud-input-title').value = "";
+        document.getElementById('crud-input-type').value = "games";
+        document.getElementById('crud-input-rating').value = "8.8";
+        document.getElementById('crud-input-genres').value = "Action / Adventure";
+        document.getElementById('crud-input-year').value = "2024";
+        document.getElementById('crud-input-duration').value = "120";
+        document.getElementById('crud-input-players').value = "5";
+        document.getElementById('crud-input-platforms').value = "PC, PS5, Xbox Series X";
+        document.getElementById('crud-input-poster').value = "";
+        document.getElementById('crud-input-desc').value = "";
+        document.getElementById('crud-input-prime').checked = false;
+        document.getElementById('crud-auto-trophies-container').style.display = 'flex';
+        document.getElementById('crud-item-modal').classList.remove('hidden');
+      }
+
+      openEditModal(id) {
+        const item = this.items.find(i => i.id === id);
+        if (!item) return;
+
+        document.getElementById('crud-modal-title').innerHTML = `<span>✏️</span><span>Редактирование тайтла #${id} (Update via ORM)</span>`;
+        document.getElementById('crud-modal-sub').textContent = `item = MediaItem.objects.get(id=${id}); item.save()`;
+        document.getElementById('crud-input-id').value = item.id;
+        document.getElementById('crud-input-title').value = item.title;
+        document.getElementById('crud-input-type').value = item.media_type;
+        document.getElementById('crud-input-rating').value = item.rating;
+        document.getElementById('crud-input-genres').value = item.genres;
+        document.getElementById('crud-input-year').value = item.release_year;
+        document.getElementById('crud-input-duration').value = item.duration_minutes;
+        document.getElementById('crud-input-players').value = item.max_lobby_players;
+        document.getElementById('crud-input-platforms').value = item.platforms;
+        document.getElementById('crud-input-poster').value = item.poster_url;
+        document.getElementById('crud-input-desc').value = item.description;
+        document.getElementById('crud-input-prime').checked = item.requires_prime;
+        document.getElementById('crud-auto-trophies-container').style.display = 'none';
+        document.getElementById('crud-item-modal').classList.remove('hidden');
+      }
+
+      async saveItem() {
+        const id = document.getElementById('crud-input-id').value;
+        const isEdit = Boolean(id);
+
+        const payload = {
+          title: document.getElementById('crud-input-title').value.trim(),
+          media_type: document.getElementById('crud-input-type').value,
+          rating: parseFloat(document.getElementById('crud-input-rating').value),
+          genres: document.getElementById('crud-input-genres').value.trim(),
+          release_year: parseInt(document.getElementById('crud-input-year').value),
+          duration_minutes: parseInt(document.getElementById('crud-input-duration').value),
+          max_lobby_players: parseInt(document.getElementById('crud-input-players').value),
+          platforms: document.getElementById('crud-input-platforms').value.trim(),
+          poster_url: document.getElementById('crud-input-poster').value.trim(),
+          description: document.getElementById('crud-input-desc').value.trim(),
+          requires_prime: document.getElementById('crud-input-prime').checked,
+          auto_trophies: document.getElementById('crud-input-auto-trophies').checked,
+        };
+
+        const submitBtn = document.getElementById('btn-submit-crud');
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Сохранение через ORM...";
+
+        try {
+          const url = isEdit ? `/api/media/${id}/` : '/api/media/';
+          const method = isEdit ? 'PUT' : 'POST';
+
+          const res = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const data = await res.json();
+          if (data.status === 'ok') {
+            document.getElementById('crud-item-modal').classList.add('hidden');
+            this.logOrm(isEdit ? `UPDATE: MediaItem.objects.get(id=${id}).save()` : `CREATE: MediaItem.objects.create("${payload.title}")`);
+
+            if (isEdit) {
+              const idx = this.items.findIndex(i => i.id === parseInt(id));
+              if (idx !== -1) this.items[idx] = data.item;
+            } else {
+              this.items.unshift(data.item);
+              const countEl = document.getElementById('stat-total-media');
+              if (countEl) countEl.textContent = parseInt(countEl.textContent || 0) + 1;
+            }
+
+            this.renderTable(this.items);
+          } else {
+            alert("Ошибка ORM: " + (data.message || 'Не удалось сохранить'));
+          }
+        } catch (err) {
+          alert("Ошибка соединения: " + err);
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Сохранить через Django ORM";
+        }
+      }
+
+      async deleteItem(id, title) {
+        if (!confirm(`Удалить объект "${title}" из базы данных через Django ORM?\nБудет выполнен вызов item.delete() с каскадным удалением трофеев.`)) {
+          return;
+        }
+
+        try {
+          const res = await fetch(`/api/media/${id}/`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' }
+          });
+          const data = await res.json();
+          if (data.status === 'ok') {
+            this.logOrm(`DELETE: MediaItem.objects.filter(id=${id}).delete() [Успешно удалено]`);
+            this.items = this.items.filter(i => i.id !== id);
+            this.renderTable(this.items);
+
+            const countEl = document.getElementById('stat-total-media');
+            if (countEl) countEl.textContent = Math.max(0, parseInt(countEl.textContent || 1) - 1);
+          } else {
+            alert("Ошибка удаления: " + data.message);
+          }
+        } catch (err) {
+          alert("Сетевая ошибка: " + err);
+        }
+      }
+
+      viewDetail(id) {
+        const item = this.items.find(i => i.id === id);
+        if (!item) return;
+
+        this.logOrm(`READ: MediaItem.objects.prefetch_related('trophies').get(id=${id})`);
+
+        const trophiesHtml = (item.trophies || []).map(t => `
+          <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">${t.icon_emoji}</span>
+              <div>
+                <div class="font-bold text-white text-xs">${t.title}</div>
+                <div class="text-[10px] text-slate-400">${t.condition_desc}</div>
+              </div>
+            </div>
+            <span class="text-[9px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">${t.tier_display}</span>
+          </div>
+        `).join('') || '<div class="text-slate-500 text-xs italic">Трофеи отсутствуют</div>';
+
+        const body = document.getElementById('detail-modal-body');
+        body.innerHTML = `
+          <div class="flex gap-4 items-start">
+            <img src="${item.poster_url}" class="w-24 h-36 object-cover rounded-xl border border-slate-700 bg-slate-950 flex-shrink-0">
+            <div class="space-y-1.5 flex-1 min-w-0">
+              <div class="font-serif-header text-base font-bold text-white">${item.title}</div>
+              <div class="text-amber-400 font-medium">${item.genres} • ${item.release_year} г.</div>
+              <div class="text-slate-400">Платформы: ${item.platforms}</div>
+              <div class="text-yellow-400 font-bold">Рейтинг: ★ ${item.rating} / 10.0</div>
+              <div class="text-slate-400">Лобби: до ${item.max_lobby_players} игроков | Prime: ${item.requires_prime ? 'Да' : 'Нет'}</div>
+            </div>
+          </div>
+
+          <div class="space-y-1 pt-2 border-t border-slate-800">
+            <div class="text-[11px] font-bold text-slate-300">Описание:</div>
+            <p class="text-slate-400 leading-relaxed">${item.description || 'Нет описания'}</p>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <div class="text-[11px] font-bold text-amber-300">Связанные трофеи (${(item.trophies || []).length}):</div>
+            <div class="space-y-1.5 max-h-48 overflow-y-auto">${trophiesHtml}</div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950 font-mono text-[10px] text-amber-400 border border-amber-500/30">
+            ORM Query: MediaItem.objects.prefetch_related('trophies').get(id=${item.id})
+          </div>
+        `;
+
+        document.getElementById('crud-detail-modal').classList.remove('hidden');
+      }
+
+      filterItems(searchStr) {
+        let filtered = [...this.items];
+        if (this.currentFilterType) {
+          filtered = filtered.filter(i => i.media_type === this.currentFilterType);
+        }
+        if (searchStr) {
+          filtered = filtered.filter(i =>
+            (i.title && i.title.toLowerCase().includes(searchStr)) ||
+            (i.genres && i.genres.toLowerCase().includes(searchStr)) ||
+            (i.description && i.description.toLowerCase().includes(searchStr)) ||
+            (i.platforms && i.platforms.toLowerCase().includes(searchStr))
+          );
+        }
+        const minRatingRaw = document.getElementById('crud-min-rating')?.value;
+        if (minRatingRaw !== undefined && minRatingRaw !== '') {
+          const minRating = parseFloat(minRatingRaw);
+          if (!isNaN(minRating)) {
+            filtered = filtered.filter(i => (i.rating || 0) >= minRating);
+          }
+        }
+        const sortBy = document.getElementById('crud-sort-select')?.value || '-id';
+        filtered.sort((a, b) => {
+          if (sortBy === 'title') return (a.title || '').localeCompare(b.title || '') || (a.id - b.id);
+          if (sortBy === '-title') return (b.title || '').localeCompare(a.title || '') || (a.id - b.id);
+          if (sortBy === '-rating') return ((b.rating || 0) - (a.rating || 0)) || (a.id - b.id);
+          if (sortBy === 'rating') return ((a.rating || 0) - (b.rating || 0)) || (a.id - b.id);
+          if (sortBy === '-release_year') return ((b.release_year || 0) - (a.release_year || 0)) || (a.id - b.id);
+          if (sortBy === 'release_year') return ((a.release_year || 0) - (b.release_year || 0)) || (a.id - b.id);
+          return (b.id || 0) - (a.id || 0);
+        });
+        this.renderTable(filtered);
+      }
+
+      renderTable(items) {
+        const tbody = document.getElementById('crud-table-body');
+        const counter = document.getElementById('crud-items-counter');
+        if (counter) counter.textContent = `Найдено: ${items.length}`;
+
+        if (!tbody) return;
+
+        if (items.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="8" class="text-center py-8 text-slate-500 italic">
+                Нет записей, удовлетворяющих условиям фильтрации
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = items.map(item => {
+          let typeBadgeClass = 'bg-slate-800 text-slate-300';
+          if (item.media_type === 'games') typeBadgeClass = 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          else if (item.media_type === 'movies') typeBadgeClass = 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+          else if (item.media_type === 'series') typeBadgeClass = 'bg-purple-500/15 text-purple-300 border border-purple-500/30';
+
+          return `
+            <tr id="row-media-${item.id}" class="hover:bg-slate-900/40 transition">
+              <td class="py-3 px-3 font-mono text-slate-400 font-bold">#${item.id}</td>
+              <td class="py-3 px-3">
+                <img src="${item.poster_url}" class="w-12 h-16 object-cover rounded-lg border border-slate-800 bg-slate-950">
+              </td>
+              <td class="py-3 px-3 max-w-xs">
+                <div class="font-bold text-white text-sm truncate">${item.title}</div>
+                <div class="text-[11px] text-amber-400/90 truncate">${item.genres || ''}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">${item.platforms || ''} • ${item.release_year} г.</div>
+              </td>
+              <td class="py-3 px-3">
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono uppercase ${typeBadgeClass}">
+                  ${item.media_type_display || item.media_type}
+                </span>
+              </td>
+              <td class="py-3 px-3">
+                <span class="text-yellow-400 font-bold font-mono">★ ${item.rating}</span>
+              </td>
+              <td class="py-3 px-3 font-mono">
+                <div>👥 до ${item.max_lobby_players}</div>
+                ${item.requires_prime ? '<span class="text-[9px] font-bold text-emerald-400 bg-emerald-500/20 px-1.5 py-0.5 rounded border border-emerald-500/30 inline-block mt-0.5">PRIME</span>' : ''}
+              </td>
+              <td class="py-3 px-3 font-mono text-slate-300">
+                <span class="text-amber-400">🏆 ${(item.trophies || []).length}</span>
+              </td>
+              <td class="py-3 px-3 text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <button onclick="window.crudManager.viewDetail(${item.id})" title="Read: детальный просмотр" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-600 text-slate-300 hover:text-white transition">
+                    👁️ Просмотр
+                  </button>
+                  <button onclick="window.crudManager.openEditModal(${item.id})" title="Update: редактировать через ORM" class="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-amber-300 transition font-medium">
+                    ✏️ Изменить
+                  </button>
+                  <button onclick="window.crudManager.deleteItem(${item.id}, '${item.title.replace(/'/g, "\\'")}')" title="Delete: удалить через ORM" class="px-2.5 py-1.5 rounded-lg bg-red-950/30 border border-red-500/30 hover:bg-red-900/40 text-red-300 transition font-medium">
+                    🗑️ Удалить
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    const initialMedia = {{ media_json|safe }};
+    window.crudManager = new CrudManager(initialMedia);
+  </script>
+</body>
+</html>

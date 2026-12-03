@@ -1,0 +1,84 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Личный кабинет — DuoQuest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+  <div class="w-full max-w-2xl glass-panel rounded-3xl p-8 shadow-2xl space-y-6">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <img src="{{ profile.avatar_url }}" alt="{{ user.username }}" class="w-12 h-12 rounded-2xl object-cover border border-slate-700">
+        <div>
+          <h1 class="text-xl font-black text-gold-gradient font-serif-header">{{ user.username }}</h1>
+          <p class="text-xs text-slate-400">Личный кабинет игрока • <span class="font-mono text-amber-300">#{{ profile.tag_id }}</span></p>
+        </div>
+      </div>
+      <a href="{% url 'logout' %}" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-red-950/60 hover:text-red-300 text-slate-300 border border-slate-700 transition">
+        🚪 Выйти
+      </a>
+    </div>
+
+    <!-- User Information Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+      <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+        <div class="text-[11px] uppercase font-bold text-slate-400">Данные аккаунта</div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Логин:</span>
+          <span class="font-bold text-white">{{ user.username }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Email:</span>
+          <span class="font-semibold text-amber-300">{{ user.email|default:"Не указан" }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Дата регистрации:</span>
+          <span class="text-slate-300 font-mono">{{ user.date_joined|date:"d.m.Y H:i" }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Статус:</span>
+          <span class="text-emerald-300 font-semibold">Активен</span>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+        <div class="text-[11px] uppercase font-bold text-slate-400">Игровой профиль</div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Тег игрока:</span>
+          <span class="font-mono font-bold text-amber-300">#{{ profile.tag_id }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Баланс монет:</span>
+          <span class="font-bold text-amber-300">{{ profile.coins }} 🪙 DuoCoins</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Баланс кристаллов:</span>
+          <span class="font-bold text-cyan-300">{{ profile.crystals }} 💎 Эфир</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Платформа:</span>
+          <span class="font-semibold text-white">{{ profile.platform }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Footer -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <a href="{% url 'home' %}" class="gold-glow-btn font-bold px-6 py-2.5 rounded-xl text-xs uppercase tracking-wider transition">
+        ← На главную DuoQuest
+      </a>
+      <a href="{% url 'catalog_list' %}" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition">
+        Каталог игр и кино →
+      </a>
+    </div>
+
+  </div>
+</body>
+</html>

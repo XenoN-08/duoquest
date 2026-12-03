@@ -1,0 +1,1733 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DuoQuest — Платформа совместного подбора медиа и 3D Тронный Зал</title>
+  <meta name="description" content="Платформа совместного подбора игр, фильмов и сериалов в реальном времени с проверкой CS2 Prime, системой 2 трофеев на тайтл и 3D Тронным Залом на Three.js.">
+
+  <!-- Tailwind CSS CDN + Unified Calm Gaming Palette -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+
+  <!-- Custom Design Tokens & Styles -->
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="bg-[#05070c] text-slate-100 min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- ==================== TOP NAVIGATION HEADER ==================== -->
+  <header class="h-[74px] border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-xl sticky top-0 z-40 px-4 md:px-8 flex items-center justify-between">
+    
+    <!-- Left: Brand Logo -->
+    <div class="flex items-center gap-3 cursor-pointer select-none" onclick="window.duoQuestApp.switchTab('home')">
+      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 via-amber-600 to-amber-800 p-0.5 shadow-[0_0_20px_rgba(245,158,11,0.4)] transition hover:scale-105">
+        <div class="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-2xl">
+          ⚔️
+        </div>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-serif-header text-xl font-black tracking-wider text-gold-gradient">DUOQUEST</span>
+          <span class="text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">v2.0</span>
+        </div>
+        <p class="text-[10px] text-slate-400 font-semibold tracking-wider">ИГРЫ, КИНО И 3D ЗАЛ ТРОФЕЕВ</p>
+      </div>
+    </div>
+
+    <!-- Center: Active Room Quick Badge -->
+    <div class="hidden md:flex items-center gap-3">
+      <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-slate-800 shadow-inner">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-xs text-slate-400 font-medium">Лобби:</span>
+        <span id="header-room-code" class="text-xs font-mono font-bold text-amber-400">{{ default_room_code }}</span>
+        <button id="btn-copy-room" title="Скопировать код лобби" class="text-slate-400 hover:text-white transition p-0.5 ml-1">
+          📋
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Controls: Economy Balances, Shop, Settings, Menu Toggle -->
+    <div class="flex items-center gap-2 sm:gap-3">
+
+      <!-- In-Game Currency: DuoCoins 🪙 -->
+      <div id="btn-header-coins" title="Баланс DuoCoins — Нажмите для открытия магазина" class="currency-pill flex items-center gap-1.5 px-3 py-1.5 rounded-xl cursor-pointer">
+        <span class="text-amber-400 text-sm">🪙</span>
+        <span id="header-user-coins" class="text-xs font-mono font-extrabold text-amber-300">{{ current_user.coins|default:"1250" }}</span>
+        <span class="text-[10px] text-amber-500/80 font-bold hidden sm:inline ml-0.5">+</span>
+      </div>
+
+      <!-- In-Game Currency: Crystals 💎 -->
+      <div id="btn-header-crystals" title="Баланс Кристаллов — Нажмите для пополнения" class="currency-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl cursor-pointer">
+        <span class="text-cyan-400 text-sm">💎</span>
+        <span id="header-user-crystals" class="text-xs font-mono font-extrabold text-cyan-300">{{ current_user.crystals|default:"50" }}</span>
+      </div>
+
+      <!-- Shop Button -->
+      <button id="btn-open-shop" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 transition">
+        <span>🛒</span>
+        <span>Магазин</span>
+      </button>
+
+      <!-- Catalog Link -->
+      <a href="/catalog/" title="Каталог игр, фильмов и сериалов" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 transition">
+        <span>🔍</span>
+        <span>Каталог</span>
+      </a>
+
+      <!-- User Settings Profile Trigger -->
+      <button id="btn-open-settings" title="Настройки профиля и приватность" class="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-600 transition">
+        <img id="header-user-avatar" src="{{ current_user.avatar_url }}" class="w-7 h-7 rounded-lg object-cover border border-slate-700">
+        <span class="text-xs font-bold text-slate-200 hidden lg:inline">{{ current_user.username }}</span>
+      </button>
+
+      <!-- Profile Link -->
+      <a href="/profile/" title="Личный кабинет" class="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 transition">
+        <span>👤</span>
+        <span>Профиль</span>
+      </a>
+
+      <!-- Logout Link -->
+      <a href="/logout/" title="Выйти из аккаунта" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-red-950/60 text-red-300 border border-slate-700 hover:border-red-500/40 transition">
+        <span>🚪</span>
+        <span class="hidden sm:inline">Выйти</span>
+      </a>
+
+      <!-- Django Admin (ONLY for staff / superusers!) -->
+      {% if request.user.is_staff %}
+      <a href="/admin/" target="_blank" class="p-2 rounded-xl bg-slate-900 border border-red-500/40 text-xs text-red-300 hover:text-white hover:bg-red-950/50 transition" title="Панель Администратора Django">
+        🛡️ Админ
+      </a>
+      {% endif %}
+
+      <!-- Smooth Drawer Navigation Menu Button ("☰ Меню") -->
+      <button id="btn-toggle-drawer" class="gold-glow-btn font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-2 cursor-pointer shadow">
+        <span class="text-sm">☰</span>
+        <span class="tracking-wide">Меню</span>
+      </button>
+
+    </div>
+  </header>
+
+  <!-- ==================== SMOOTH SLIDE-OUT NAVIGATION DRAWER ==================== -->
+  <div id="nav-drawer" class="fixed inset-0 z-50 pointer-events-none">
+    <!-- Backdrop overlay -->
+    <div id="nav-drawer-backdrop" class="nav-drawer-overlay absolute inset-0 bg-black/75 backdrop-blur-sm"></div>
+
+    <!-- Slide-in Panel from Right -->
+    <div id="nav-drawer-panel" class="nav-drawer-panel absolute right-0 top-0 bottom-0 w-full max-w-sm bg-slate-950/95 border-l border-slate-800 shadow-[0_0_50px_rgba(0,0,0,0.8)] backdrop-blur-2xl flex flex-col pointer-events-auto">
+      
+      <!-- Drawer Header -->
+      <div class="p-5 border-b border-slate-800/80 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">⚔️</span>
+          <div>
+            <div class="font-serif-header text-base font-black text-gold-gradient">DUOQUEST</div>
+            <div class="text-[10px] text-slate-400 font-mono">Навигация & Разделы</div>
+          </div>
+        </div>
+        <button id="btn-close-drawer" class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-sm transition">
+          ✕
+        </button>
+      </div>
+
+      <!-- User Info Card in Drawer -->
+      <div class="p-5 border-b border-slate-800/80 bg-slate-900/40">
+        <div class="flex items-center gap-3">
+          <div class="relative">
+            <img id="drawer-user-avatar" src="{{ current_user.avatar_url }}" class="w-12 h-12 rounded-xl object-cover border border-amber-500/50">
+            <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-slate-950"></span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="drawer-user-name" class="font-bold text-sm text-white truncate">{{ current_user.username }}</span>
+              <span id="drawer-user-tag" class="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">#{{ current_user.tag_id }}</span>
+            </div>
+            <div class="flex items-center gap-3 mt-1.5">
+              <span class="text-xs font-mono text-amber-300 flex items-center gap-1">
+                🪙 <span id="drawer-user-coins">{{ current_user.coins|default:"1250" }}</span>
+              </span>
+              <span class="text-xs font-mono text-cyan-300 flex items-center gap-1">
+                💎 <span id="drawer-user-crystals">{{ current_user.crystals|default:"50" }}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Links List -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-1.5">
+        <button data-nav-tab="home" class="drawer-nav-item w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-lg">🏠</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Главная</div>
+            <div class="text-[10px] text-slate-400">Рекомендации игр и новинки</div>
+          </div>
+        </button>
+
+        <button data-nav-tab="lobby" class="drawer-nav-item w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg">🎮</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Ко-оп Лобби</div>
+            <div class="text-[10px] text-slate-400">Стек с проверкой игр и Prime</div>
+          </div>
+        </button>
+
+        <button data-nav-tab="swipe" class="drawer-nav-item w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-lg">🃏</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Свайп-Сессия</div>
+            <div class="text-[10px] text-slate-400">Парный подбор фильмов и игр</div>
+          </div>
+        </button>
+
+        <button data-nav-tab="throne" class="drawer-nav-item w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-lg">🏛️</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Зал Трофеев 3D</div>
+            <div class="text-[10px] text-slate-400">Интерактивный 3D зал с вашими наградами</div>
+          </div>
+        </button>
+
+        <button data-nav-tab="trophies" class="drawer-nav-item w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-yellow-500/15 border border-yellow-500/30 flex items-center justify-center text-lg">🏆</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Зал Трофеев (2x)</div>
+            <div class="text-[10px] text-slate-400">По 2 трофея на каждый тайтл</div>
+          </div>
+        </button>
+
+        <button data-nav-tab="friends" class="drawer-nav-item w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-lg">👥</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Друзья & Поиск по ID</div>
+            <div class="text-[10px] text-slate-400">Поиск напарников по #DQ тегам</div>
+          </div>
+        </button>
+
+        <button data-nav-tab="crud" class="drawer-nav-item w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg">📦</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">CRUD Панель (Django ORM)</div>
+            <div class="text-[10px] text-emerald-400">Create, Read, Update, Delete каталог</div>
+          </div>
+        </button>
+
+        <a href="/catalog/" class="w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition hover:bg-slate-900 text-slate-200">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-lg">🔍</div>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Каталог медиа</div>
+            <div class="text-[10px] text-slate-400">Поиск, фильтры и сортировка тайтлов</div>
+          </div>
+        </a>
+
+        <div class="pt-3 border-t border-slate-800/80 my-2"></div>
+
+        <!-- Quick Action Buttons inside Drawer -->
+        <button id="drawer-btn-settings" class="w-full flex items-center gap-3 p-3 rounded-2xl text-left bg-slate-900/60 hover:bg-slate-900 border border-slate-800 transition text-slate-200">
+          <span class="text-lg">⚙️</span>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Настройки & Приватность</div>
+            <div class="text-[10px] text-slate-400">Профиль, библиотека Steam, приватность</div>
+          </div>
+        </button>
+
+        <button id="drawer-btn-shop" class="w-full flex items-center gap-3 p-3 rounded-2xl text-left bg-slate-900/70 hover:bg-slate-900 border border-amber-500/25 transition text-amber-200 mt-2">
+          <span class="text-lg">🛒</span>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Магазин & Улучшения</div>
+            <div class="text-[10px] text-slate-400">Темы зала, постаменты, эффекты и валюта</div>
+          </div>
+        </button>
+
+        <a href="/profile/" class="w-full flex items-center gap-3 p-3 rounded-2xl text-left bg-slate-900/50 hover:bg-slate-900 border border-slate-800 transition text-slate-200 mt-2">
+          <span class="text-lg">👤</span>
+          <div class="flex-1">
+            <div class="font-bold text-xs text-white">Личный кабинет</div>
+            <div class="text-[10px] text-slate-400">Профиль игрока и баланс</div>
+          </div>
+        </a>
+      </div>
+
+      <!-- Drawer Footer: Switch User (Test tool) & Logout -->
+      <div class="p-4 border-t border-slate-800/80 bg-slate-950 space-y-2">
+        <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+          <span>Тестовый аккаунт:</span>
+          <select id="drawer-user-switch" class="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 outline-none">
+            {% for u in all_users %}
+              <option value="{{ u.id }}" {% if u.id == current_user.id %}selected{% endif %}>
+                {{ u.username }} ({{ u.tag_id }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <button id="drawer-btn-logout" class="w-full py-2 rounded-xl text-xs font-bold text-red-400 hover:bg-red-950/40 border border-red-900/40 transition flex items-center justify-center gap-2">
+          <span>🚪</span>
+          <span>Выйти из аккаунта</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- MAIN VIEWPORT CONTAINER -->
+  <main class="flex-1 flex flex-col relative">
+
+    <!-- ==================== SCREEN 1: ГЛАВНАЯ (HOME / EXPLORE) ==================== -->
+    <section id="screen-home" class="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full space-y-8">
+      
+      <!-- HERO BANNER -->
+      <div class="glass-panel p-8 rounded-3xl border border-slate-800 relative overflow-hidden shadow-xl">
+        <div class="max-w-2xl space-y-4 relative z-10">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30">
+              Ко-оп платформа нового поколения
+            </span>
+            <span class="text-xs font-mono font-bold text-slate-400 bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-800">
+              Ваш ID: <span class="text-amber-300 font-black">{{ current_user.tag_id }}</span>
+            </span>
+          </div>
+
+          <h1 class="text-3xl md:text-5xl font-black font-serif-header text-white leading-tight">
+            Совместный подбор игр, кино и 3D Тронный Зал
+          </h1>
+
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Подбирайте во что сыграть в CS2 (5 игроков с проверкой Prime), Baldur's Gate 3 или что посмотреть на двоих. Свайпайте карточки, находите мгновенные совпадения и разблокируйте по <b>2 трофея</b> за каждый тайтл в вашем персональном 3D Зале Славы!
+          </p>
+
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button onclick="window.duoQuestApp.switchTab('lobby')" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-3 rounded-2xl text-xs flex items-center gap-2">
+              <span>🎮</span>
+              <span>Открыть Лобби</span>
+              <span>→</span>
+            </button>
+            <button onclick="window.duoQuestApp.switchTab('swipe')" class="bg-slate-900 border border-slate-700 hover:border-slate-500 text-white font-bold px-6 py-3 rounded-2xl text-xs flex items-center gap-2">
+              <span>🃏</span>
+              <span>Начать Свайпы</span>
+            </button>
+            <button onclick="window.duoQuestApp.switchTab('throne')" class="bg-purple-950/40 border border-purple-500/40 hover:bg-purple-900/40 text-purple-300 font-bold px-6 py-3 rounded-2xl text-xs flex items-center gap-2">
+              <span>🏛️</span>
+              <span>В Тронный Зал 3D</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- POPULAR GAMES WITH REQUIREMENTS -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-serif-header text-xl font-bold text-white flex items-center gap-2">
+            <span>🎮</span>
+            <span>Популярные игры</span>
+          </h2>
+          <a href="/catalog/?type=games" class="text-xs text-amber-400 hover:underline font-semibold">Все игры в каталоге ({{ total_media_count }} тайтлов) →</a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {% for item in featured_games %}
+            <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800/80 hover:border-amber-500/40 transition group flex flex-col justify-between">
+              <div class="relative h-44 overflow-hidden bg-slate-950">
+                <img src="{{ item.poster_url }}" alt="{{ item.title }}" loading="lazy" class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
+                <div class="absolute top-3 left-3 right-3 flex items-center justify-between">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-900/90 text-amber-400 border border-amber-500/30">
+                    👥 До {{ item.max_lobby_players }} игроков
+                  </span>
+                  {% if item.requires_prime %}
+                    <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                      🔒 PRIME REQ
+                    </span>
+                  {% endif %}
+                </div>
+                <div class="absolute bottom-2 left-3 right-3">
+                  <h3 class="font-bold text-sm text-white truncate">{{ item.title }}</h3>
+                  <p class="text-[11px] text-amber-400/90 font-medium truncate">{{ item.genres }}</p>
+                </div>
+              </div>
+
+              <div class="p-3.5 space-y-2 bg-slate-950/60">
+                <div class="text-[11px] text-slate-400 flex items-center justify-between">
+                  <span class="truncate pr-2">{{ item.platforms }}</span>
+                  <span class="text-yellow-400 font-bold whitespace-nowrap">★ {{ item.rating }}</span>
+                </div>
+                <button onclick="window.duoQuestApp.switchTab('lobby')" class="w-full py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-amber-500 hover:text-slate-950 text-slate-200 transition">
+                  Создать лобби
+                </button>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- MOVIES & SERIES -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-serif-header text-xl font-bold text-white flex items-center gap-2">
+            <span>🎬</span>
+            <span>Кино и Сериалы</span>
+          </h2>
+          <a href="/catalog/?type=movies" class="text-xs text-amber-400 hover:underline font-semibold">Открыть весь каталог →</a>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {% for item in featured_cinema %}
+            <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800/80 hover:border-slate-700 transition group">
+              <div class="relative h-48 overflow-hidden bg-slate-950">
+                <img src="{{ item.poster_url }}" alt="{{ item.title }}" loading="lazy" class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
+                <div class="absolute top-2 left-2">
+                  <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-900/90 text-amber-400 border border-amber-500/30">
+                    {{ item.media_type_display }}
+                  </span>
+                </div>
+                <div class="absolute bottom-2 left-2 right-2">
+                  <h4 class="font-bold text-xs text-white truncate">{{ item.title }}</h4>
+                  <span class="text-[10px] text-yellow-400 font-bold">★ {{ item.rating }}</span>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== SCREEN 2: КО-ОП ЛОББИ (LOBBY HUB) ==================== -->
+    <section id="screen-lobby" class="hidden flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- LEFT COL: Active Room Card & Co-Op Members -->
+      <div class="lg:col-span-2 space-y-6">
+        
+        <!-- Active Room Banner Card -->
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 relative overflow-hidden shadow-2xl">
+          <div class="absolute -right-16 -top-16 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <!-- Game Ownership & CS2 Prime Warning Banner -->
+          <div id="prime-warning-banner" class="hidden mb-5 p-4 rounded-2xl bg-amber-950/80 border border-amber-500/60 shadow-xl flex items-start gap-3 animate-pulse">
+            <span class="text-2xl">⚠️</span>
+            <div class="flex-1 text-xs">
+              <div id="warning-banner-title" class="font-bold text-amber-300 uppercase tracking-wide">Несовместимость требований лобби: Игра / Prime</div>
+              <div id="prime-warning-text" class="text-amber-100 mt-1 leading-relaxed"></div>
+              <div class="mt-2.5 flex flex-wrap gap-2">
+                <button id="btn-warning-manage-lib" onclick="window.duoQuestApp.openSettingsTab('library')" class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition">
+                  📦 Открыть Библиотеку Игр в Настройках
+                </button>
+                <a href="https://store.steampowered.com/app/730/CounterStrike_2/" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-semibold hover:text-white transition flex items-center gap-1.5">
+                  <span>🎮</span>
+                  <span>Steam Магазин</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800/80">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
+                  Активное Ко-оп Лобби
+                </span>
+                <span id="room-mode-badge" class="text-xs text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                  Рейтинг Premier
+                </span>
+                <span id="room-capacity-badge" class="text-xs font-mono font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded">
+                  2 / 5 игроков
+                </span>
+              </div>
+              <h2 id="room-title-display" class="text-2xl font-black font-serif-header text-white mt-2">
+                CS2: Full Stack Premier 15k+ ELO (Нужен Prime)
+              </h2>
+              <p class="text-xs text-slate-400 mt-1">Код комнаты: <span id="room-code-display" class="text-amber-400 font-mono font-bold">DQ-7701</span>. Приглашайте друзей из списка справа!</p>
+              
+              <!-- Host Lobby CRUD actions (Update & Delete Room) -->
+              <div id="host-room-controls" class="flex flex-wrap items-center gap-2 mt-2.5">
+                <button id="btn-open-edit-room" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/60 text-slate-200 hover:text-white text-xs font-bold transition flex items-center gap-1.5">
+                  <span>✏️</span>
+                  <span>Настройки лобби (Update)</span>
+                </button>
+                <button id="btn-delete-active-room" class="px-3 py-1.5 rounded-xl bg-red-950/30 border border-red-500/30 hover:bg-red-900/40 text-red-300 hover:text-red-200 text-xs font-bold transition flex items-center gap-1.5">
+                  <span>🗑️</span>
+                  <span>Распустить лобби (Delete)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Start Swipe Deck CTA -->
+            <button onclick="window.duoQuestApp.switchTab('swipe')" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-3.5 rounded-2xl flex items-center justify-center gap-2 text-xs shadow-xl cursor-pointer">
+              <span>🃏</span>
+              <span>Свайп-Сессия</span>
+              <span>→</span>
+            </button>
+          </div>
+
+          <!-- Room Connection Tools -->
+          <div class="pt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <form id="form-join-room" class="flex gap-2">
+              <input id="input-join-code" type="text" placeholder="Код лобби (напр. DQ-5502)" class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2 text-xs font-mono text-white uppercase focus:border-amber-500 outline-none">
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                Войти
+              </button>
+            </form>
+
+            <button id="btn-open-create-room" class="flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 text-amber-400 hover:border-amber-500/50 transition">
+              <span>➕</span>
+              <span>Создать лобби с настройками</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ==================== LOBBY VOICE CHAT (DUOVOICE) ==================== -->
+        <div class="glass-panel p-5 rounded-3xl border border-slate-800 shadow-xl space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center gap-2.5">
+              <span id="voice-indicator-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+              <div>
+                <h3 class="font-serif-header text-sm font-bold text-white flex items-center gap-1.5">
+                  <span>🎙️</span>
+                  <span>Голосовой Чат Лобби (DuoVoice)</span>
+                </h3>
+                <p id="voice-channel-desc" class="text-[10px] text-slate-400">Канал связи: Opus 64kbps • Шумоподавление</p>
+              </div>
+            </div>
+
+            <!-- Voice Controls -->
+            <div class="flex items-center gap-2">
+              <button id="btn-toggle-voice-connect" onclick="window.duoQuestApp.toggleVoiceChannel()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow">
+                <span id="voice-connect-icon">📞</span>
+                <span id="voice-connect-text">Войти в голосовой чат</span>
+              </button>
+
+              <button id="btn-voice-mute" onclick="window.duoQuestApp.toggleVoiceMute()" title="Микрофон" class="hidden px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer">
+                <span id="voice-mute-icon">🎙️</span>
+              </button>
+
+              <button id="btn-voice-deafen" onclick="window.duoQuestApp.toggleVoiceDeafen()" title="Наушники / Заглушить" class="hidden px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition cursor-pointer">
+                <span id="voice-deafen-icon">🎧</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Speakers & Live Waves -->
+          <div class="p-3 rounded-2xl bg-slate-900/60 border border-slate-800/90 flex flex-wrap items-center justify-between gap-3">
+            <div id="voice-members-list" class="flex flex-wrap items-center gap-2.5">
+              <span class="text-xs text-slate-400 italic">Нажмите «Войти в голосовой чат», чтобы начать разговор с участниками лобби</span>
+            </div>
+
+            <div id="voice-wave-container" class="hidden flex items-center gap-1 h-5 px-3 py-1 rounded-xl bg-slate-950 border border-slate-800">
+              <span class="text-[10px] font-mono font-bold text-emerald-400 mr-1.5">LIVE</span>
+              <div class="audio-wave-bar"></div>
+              <div class="audio-wave-bar"></div>
+              <div class="audio-wave-bar"></div>
+              <div class="audio-wave-bar"></div>
+              <div class="audio-wave-bar"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Co-op Members with Prime status -->
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif-header text-lg font-bold text-white flex items-center gap-2">
+              <span>👥</span>
+              <span>Игроки в Лобби</span>
+            </h3>
+            <span class="text-xs text-slate-400">Авто-проверка Prime и платформы</span>
+          </div>
+
+          <div id="members-list-container" class="space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Room Matches -->
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif-header text-lg font-bold text-white flex items-center gap-2">
+              <span>🎉</span>
+              <span>Совпадения в сессии (Matches)</span>
+            </h3>
+            <span class="text-xs text-amber-400 font-semibold">Совместный выбор</span>
+          </div>
+
+          <div id="matches-list-container" class="space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT COL: Lobby Browser & Friends -->
+      <div class="space-y-6">
+        
+        <!-- Other Open Lobbies -->
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif-header text-base font-bold text-white flex items-center gap-2">
+              <span>🌐</span>
+              <span>Открытые Лобби</span>
+            </h3>
+            <span class="text-xs text-slate-500">Live</span>
+          </div>
+
+          <div id="lobby-browser-container" class="space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Friends List -->
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif-header text-base font-bold text-white flex items-center gap-2">
+              <span>⚔️</span>
+              <span>Быстрый инвайт друзей</span>
+            </h3>
+            <button onclick="window.duoQuestApp.switchTab('friends')" class="text-xs text-amber-400 hover:underline">Поиск по ID →</button>
+          </div>
+
+          <div class="space-y-2.5">
+            {% for f in friends %}
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-900/60 border border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <img src="{{ f.avatar_url }}" class="w-8 h-8 rounded-full object-cover">
+                <div>
+                  <div class="font-bold text-xs text-white">{{ f.username }}</div>
+                  <div class="text-[10px] text-slate-400">#{{ f.tag_id }}</div>
+                </div>
+              </div>
+              <button onclick="window.duoQuestApp.inviteFriend({{ f.id }})" class="px-2.5 py-1 text-xs font-bold rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500 hover:text-slate-950 transition">
+                Позвать
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ==================== SCREEN 3: СВАЙП-КОЛОДА (SWIPE DECK) ==================== -->
+    <section id="screen-swipe" class="hidden flex-1 flex flex-col items-center justify-between p-4 md:py-6 relative">
+      <div class="w-full max-w-md flex items-center justify-between mb-3 glass-panel px-4 py-2 rounded-2xl border border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs font-semibold text-slate-300">Комната: <span class="text-amber-400 font-mono">{{ default_room_code }}</span></span>
+        </div>
+        <span id="deck-progress-text" class="text-xs font-mono text-slate-400">Карточка 1 из 12</span>
+      </div>
+
+      <div class="w-full max-w-md h-1 bg-slate-900 rounded-full mb-3 overflow-hidden">
+        <div id="deck-progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300" style="width: 10%;"></div>
+      </div>
+
+      <div class="relative w-full max-w-md h-[550px] swipe-card-container mb-3" id="swipe-deck-container"></div>
+
+      <!-- Action Buttons -->
+      <div class="w-full max-w-md flex items-center justify-center gap-4 py-2">
+        <button id="btn-swipe-dislike" class="w-14 h-14 rounded-full bg-slate-900/90 border border-red-500/40 hover:bg-red-500/20 text-red-500 flex items-center justify-center text-xl shadow-lg transition-all hover:scale-110 active:scale-95 cursor-pointer">✕</button>
+        <button id="btn-swipe-undo" class="w-11 h-11 rounded-full bg-slate-900/80 border border-slate-800 text-slate-400 flex items-center justify-center text-sm shadow transition hover:scale-105 active:scale-95 cursor-pointer">↺</button>
+        <button id="btn-swipe-superlike" class="w-11 h-11 rounded-full bg-slate-900/80 border border-cyan-500/40 text-cyan-400 flex items-center justify-center text-sm shadow transition hover:scale-105 active:scale-95 cursor-pointer">⭐</button>
+        <button id="btn-swipe-like" class="w-14 h-14 rounded-full bg-slate-900/90 border border-emerald-500/40 hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl shadow-lg transition-all hover:scale-110 active:scale-95 cursor-pointer">💚</button>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: 3D ЧЕРТОГ СЛАВЫ (HALL OF TRIUMPHS) ==================== -->
+    <section id="screen-throne" class="hidden flex-1 relative w-full h-[calc(100vh-74px)] overflow-hidden">
+      <div id="throne-canvas-wrapper" class="w-full h-full"></div>
+
+      <!-- Floating HUD: Left Stats -->
+      <div class="absolute top-6 left-6 z-20 flex flex-col gap-2 pointer-events-auto">
+        <div class="glass-panel-gold px-4 py-3 rounded-2xl flex items-center gap-3 shadow-2xl">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl">🏛️</div>
+          <div>
+            <div class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">3D Зал Трофеев</div>
+            <div class="text-sm font-bold text-white flex items-center gap-2">
+              <span>Трофеев на постаментах:</span>
+              <span id="trophies-count-hud" class="font-mono text-gold-gradient font-black">7 / 12</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-[11px] text-slate-400 bg-slate-950/80 backdrop-blur px-3 py-1.5 rounded-xl border border-slate-800">
+          💡 Кликните на любой постамент для детального осмотра артефакта
+        </div>
+      </div>
+
+      <!-- Floating HUD: Right Theme Switcher & Upgrades -->
+      <div class="absolute top-6 right-6 z-20 flex flex-col items-end gap-2.5 pointer-events-auto">
+        <div class="glass-panel p-2 rounded-2xl border border-slate-800 flex flex-wrap items-center gap-1.5 shadow-2xl">
+          <span class="text-[11px] font-semibold text-slate-400 pl-1.5 pr-1">Тема 3D Зала:</span>
+          <button id="btn-theme-gothic" onclick="window.duoQuestApp.setHallTheme('gothic')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition">
+            🏰 Обсидиан
+          </button>
+          <button id="btn-theme-celestial" onclick="window.duoQuestApp.setHallTheme('celestial')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-cyan-300 hover:bg-cyan-950/40 border border-cyan-500/30 transition">
+            ✨ Небесный
+          </button>
+          <button id="btn-theme-cyberpunk" onclick="window.duoQuestApp.setHallTheme('cyberpunk')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-purple-300 hover:bg-purple-950/40 border border-purple-500/30 transition">
+            ⚡ Киберпанк
+          </button>
+          <button id="btn-theme-imperial" onclick="window.duoQuestApp.setHallTheme('imperial')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-yellow-300 hover:bg-yellow-950/40 border border-yellow-500/30 transition">
+            👑 Имперский
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Toggle reveal all trophies button -->
+          <button id="btn-toggle-all-trophies" onclick="window.duoQuestApp.toggleAllTrophies()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900/90 border border-amber-500/40 text-amber-300 hover:bg-amber-500/20 transition flex items-center gap-1.5 shadow">
+            <span>👁️</span>
+            <span id="btn-toggle-all-text">Показать все артефакты</span>
+          </button>
+
+          <!-- Shop Upgrades trigger -->
+          <button id="btn-hall-shop-open" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-600 to-amber-500 text-slate-950 shadow hover:opacity-90 transition flex items-center gap-1">
+            <span>🛒</span>
+            <span>Магазин Скинов</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Floating HUD: Bottom Pedestal Quick Selector & Camera Director -->
+      <div class="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[95vw] pointer-events-auto">
+        
+        <!-- Pedestal Slot Jump Buttons (1 to 12) -->
+        <div id="throne-pedestal-nav" class="glass-panel px-3 py-2 rounded-2xl border border-slate-800 shadow-2xl flex items-center gap-1.5 overflow-x-auto max-w-full">
+          <span class="text-[10px] font-mono text-amber-400 font-bold uppercase tracking-wider pl-1 pr-1.5 whitespace-nowrap">Постаменты:</span>
+          {% for p in pedestals %}
+          <button onclick="window.duoQuestApp.focusPedestalSlot({{ forloop.counter0 }})" title="Слот {{ p.slot_number }}: {{ p.trophy.title|default:'Пустой слот' }}" class="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-slate-900 border {% if p.is_unlocked %}border-amber-500/40 text-amber-300 hover:bg-amber-500/20{% else %}border-slate-800 text-slate-500 hover:text-slate-300{% endif %} transition whitespace-nowrap">
+            {{ forloop.counter }}
+          </button>
+          {% endfor %}
+        </div>
+
+        <!-- Camera Angles -->
+        <div class="glass-panel p-1.5 rounded-2xl border border-slate-800/90 shadow-2xl flex items-center gap-1.5">
+          <span class="text-[11px] font-semibold text-slate-400 px-2 hidden sm:inline">Камера:</span>
+          <button id="btn-cam-overview" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition">
+            🏛️ Обзор
+          </button>
+          <button id="btn-cam-throne" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-800 transition">
+            👑 Алтарь
+          </button>
+          <button id="btn-cam-left" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition">
+            ◀️ Ряд 1-6
+          </button>
+          <button id="btn-cam-right" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition">
+            ▶️ Ряд 7-12
+          </button>
+          <button id="btn-cam-tour" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-600 to-purple-600 text-white shadow-lg transition hover:scale-105">
+            🎬 Облет зала
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 5: ТРОФЕИ И КВЕСТЫ (2X TROPHIES PER TITLE) ==================== -->
+    <section id="screen-trophies" class="hidden flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full space-y-6">
+      <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-mono font-bold text-amber-400 uppercase tracking-wider bg-amber-500/10 px-3 py-1 rounded-xl border border-amber-500/20">
+            Система Достижений DuoQuest
+          </span>
+          <h2 class="text-2xl md:text-3xl font-black font-serif-header text-white mt-2">
+            Зал Трофеев и Игровых Квестов
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Для каждого тайтла доступно по <b>2 трофея</b>: вводный за совместный ко-оп и легендарный (например, 100 часов в CS2 или режим Доблесть в Baldur's Gate 3).
+          </p>
+        </div>
+
+        <button onclick="window.duoQuestApp.switchTab('throne')" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-3 rounded-2xl text-xs flex items-center gap-2">
+          <span>🏛️</span>
+          <span>Осмотреть в 3D Зале</span>
+        </button>
+      </div>
+
+      <!-- Trophies Grid Grouped by Title -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {% for t in trophies %}
+        <div class="glass-panel p-5 rounded-2xl border border-slate-800/80 hover:border-slate-700 transition flex flex-col justify-between space-y-4">
+          <div class="flex items-start gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-2xl flex-shrink-0">
+              {{ t.icon_emoji }}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  {{ t.tier_display }}
+                </span>
+                <span class="text-[10px] text-slate-500 font-mono">3D: {{ t.model_key }}</span>
+              </div>
+              <h3 class="font-bold text-sm text-white mt-1 truncate">{{ t.title }}</h3>
+              <p class="text-xs text-amber-400 font-medium truncate">{{ t.media_title }}</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300 text-[11px]">{{ t.condition_desc }}</span>
+              <span class="font-mono font-bold text-amber-300">{{ t.current_value }} / {{ t.required_value }}</span>
+            </div>
+            <!-- Progress Bar -->
+            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style="width: {% widthratio t.current_value t.required_value 100 %}%;"></div>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-900 text-[11px] text-slate-400 italic">
+            "{{ t.lore }}"
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 6: ДРУЗЬЯ & ПОИСК ПО ID ==================== -->
+    <section id="screen-friends" class="hidden flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- LEFT COL: Search by ID -->
+      <div class="lg:col-span-2 space-y-6">
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl space-y-5">
+          <div>
+            <span class="text-xs font-mono font-bold text-amber-400 uppercase tracking-wider bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
+              Поиск игроков
+            </span>
+            <h2 class="text-2xl font-black font-serif-header text-white mt-2">
+              Поиск друзей по индивидуальному ID
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">Каждый игрок в DuoQuest имеет персональный тег формата <b>#DQ-XXXX</b> (например, #DQ-2077, #DQ-1337).</p>
+          </div>
+
+          <div class="relative">
+            <input id="input-friend-search" type="text" placeholder="Введите тег (напр. DQ-2077) или никнейм..." class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-5 py-3.5 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-500 shadow-inner">
+            <span class="absolute right-4 top-3.5 text-slate-500">🔍</span>
+          </div>
+
+          <!-- Search Results -->
+          <div id="friends-search-results" class="space-y-3">
+            <p class="text-xs text-slate-500 py-4 text-center">Начните ввод ID или имени выше, чтобы найти пользователя</p>
+          </div>
+        </div>
+
+        <!-- Current Friends Roster -->
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif-header text-lg font-bold text-white flex items-center gap-2">
+              <span>👥</span>
+              <span>Ваш список друзей ({{ friends|length }})</span>
+            </h3>
+            <span class="text-xs text-emerald-400 font-semibold">Всегда на связи</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {% for f in friends %}
+            <div class="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="relative">
+                  <img src="{{ f.avatar_url }}" class="w-10 h-10 rounded-full object-cover border border-slate-700">
+                  <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-900"></span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-xs text-white">{{ f.username }}</span>
+                    <span class="text-[9px] font-mono font-bold text-amber-400 bg-amber-500/10 px-1 rounded">#{{ f.tag_id }}</span>
+                  </div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">🎮 {{ f.game_status }}</div>
+                </div>
+              </div>
+
+              <button onclick="window.duoQuestApp.inviteFriend({{ f.id }})" class="px-3 py-1.5 text-xs font-bold rounded-xl gold-glow-btn text-slate-950">
+                В лобби
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COL: Your Profile Info Card -->
+      <div class="space-y-6">
+        <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl space-y-5">
+          <div class="text-center pb-4 border-b border-slate-800">
+            <div class="relative inline-block">
+              <img src="{{ current_user.avatar_url }}" class="w-20 h-20 rounded-full object-cover border-2 border-amber-500 shadow-xl mx-auto">
+              <span class="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-emerald-500 border-2 border-slate-900"></span>
+            </div>
+            <h3 class="font-bold text-lg text-white mt-2">{{ current_user.username }}</h3>
+            <span class="text-xs font-mono font-black text-amber-400 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30 inline-block mt-1">
+              #{{ current_user.tag_id }}
+            </span>
+          </div>
+
+          <div class="space-y-3 text-xs">
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+              <span class="text-slate-400">CS2 Prime:</span>
+              <span class="font-bold {% if current_user.has_cs_prime %}text-emerald-400{% else %}text-amber-400{% endif %}">
+                {% if current_user.has_cs_prime %}ВЕРИФИЦИРОВАН [PRIME]{% else %}ОТСУТСТВУЕТ{% endif %}
+              </span>
+            </div>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+              <span class="text-slate-400">Steam ID:</span>
+              <span class="font-mono text-slate-200">{{ current_user.steam_id }}</span>
+            </div>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+              <span class="text-slate-400">Discord:</span>
+              <span class="text-slate-200 font-semibold">{{ current_user.discord_tag }}</span>
+            </div>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+              <span class="text-slate-400">Платформа:</span>
+              <span class="text-slate-200 font-semibold">{{ current_user.platform }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== SCREEN 7: CRUD УПРАВЛЕНИЕ КАТАЛОГОМ (DJANGO ORM) ==================== -->
+    <section id="screen-crud" class="hidden flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full space-y-6">
+      
+      <!-- HERO BANNER -->
+      <div class="glass-panel p-6 md:p-8 rounded-3xl border border-slate-800/90 relative overflow-hidden shadow-2xl">
+        <div class="absolute -right-20 -top-20 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="max-w-3xl space-y-3 relative z-10">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-xl border border-emerald-500/30">
+              Django ORM v5+
+            </span>
+            <span class="text-xs font-mono font-bold text-amber-400 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30">
+              Реализация CRUD через ORM выбранного фреймворка
+            </span>
+          </div>
+
+          <h2 class="text-2xl md:text-4xl font-black font-serif-header text-white">
+            Управление Каталогом и Сущностями через Django ORM
+          </h2>
+
+          <p class="text-xs md:text-sm text-slate-300 leading-relaxed">
+            Полноценная реализация операций <b>CRUD (Create, Read, Update, Delete)</b> над моделями <b>MediaItem</b>, <b>Room</b> и <b>Trophy</b> с использованием методов Django ORM (<code class="text-amber-300 font-mono">.create()</code>, <code class="text-amber-300 font-mono">.filter()</code>, <code class="text-amber-300 font-mono">.save()</code>, <code class="text-amber-300 font-mono">.delete()</code>).
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button id="btn-crud-create-trigger" class="gold-glow-btn text-slate-950 font-extrabold px-5 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-lg">
+              <span class="text-sm font-black">+</span>
+              <span>Добавить тайтл (Create via ORM)</span>
+            </button>
+            <a href="/catalog/" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500/15 border border-amber-500/40 hover:bg-amber-500/25 text-amber-300 transition flex items-center gap-2">
+              <span>🔍</span>
+              <span>Открыть каталог (/catalog/)</span>
+            </a>
+            <a href="/crud/" target="_blank" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 border border-slate-700 hover:border-amber-500/50 text-slate-200 hover:text-white transition flex items-center gap-2">
+              <span>🔗</span>
+              <span>Открыть отдельный отчёт /crud/</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- ORM STATUS & LOG BAR -->
+      <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
+        <div class="flex items-center gap-2 text-emerald-400">
+          <span class="animate-pulse">⚡</span>
+          <span class="text-slate-400">Текущий статус ORM:</span>
+          <span id="app-crud-orm-log" class="text-emerald-300 font-bold">MediaItem.objects.all().prefetch_related('trophies') [{{ media_items|length }} записей]</span>
+        </div>
+        <span class="text-[10px] text-slate-500 font-sans">Синхронизировано с базой SQLite</span>
+      </div>
+
+      <!-- TOOLBAR: SEARCH, FILTERS & SORT -->
+      <div class="glass-panel p-4 rounded-2xl border border-slate-800/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="relative flex-1 min-w-[200px]">
+          <input id="app-crud-search" type="text" placeholder="Поиск по названию, платформам или жанрам (Django ORM Q filter)..." class="w-full bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+          <span class="absolute right-3 top-2.5 text-xs text-slate-500">🔍</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-800 overflow-x-auto">
+            <button data-crud-filter="" class="app-crud-filter-btn active px-3 py-1 rounded-lg text-xs font-bold transition bg-amber-500/20 text-amber-300 border border-amber-500/30">Все ({{ media_items|length }})</button>
+            <button data-crud-filter="games" class="app-crud-filter-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Игры</button>
+            <button data-crud-filter="movies" class="app-crud-filter-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Фильмы</button>
+            <button data-crud-filter="series" class="app-crud-filter-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Сериалы</button>
+          </div>
+
+          <input id="app-crud-min-rating" type="number" step="0.1" min="0" max="10" placeholder="Рейтинг от..." class="w-28 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+
+          <select id="app-crud-sort" class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-amber-200 focus:border-amber-500 outline-none">
+            <option value="-id">Сорт: Новые (#ID ↓)</option>
+            <option value="title">Название (А → Я)</option>
+            <option value="-title">Название (Я → А)</option>
+            <option value="-rating">Рейтинг (★ убыв.)</option>
+            <option value="rating">Рейтинг (★ возр.)</option>
+            <option value="-release_year">Год (сначала новые)</option>
+            <option value="release_year">Год (сначала старые)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- CRUD MEDIA CATALOG TABLE -->
+      <div class="glass-panel p-6 rounded-3xl border border-slate-800/90 shadow-2xl">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+          <h3 class="font-serif-header text-base font-bold text-white flex items-center gap-2">
+            <span>📚</span>
+            <span>Таблица сущностей MediaItem (Django ORM CRUD)</span>
+          </h3>
+          <span id="app-crud-counter" class="text-xs font-mono text-slate-400">Элементов: {{ media_items|length }}</span>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 font-mono uppercase text-[10px]">
+                <th class="py-3 px-3">ID</th>
+                <th class="py-3 px-3">Постер</th>
+                <th class="py-3 px-3">Название & Жанры</th>
+                <th class="py-3 px-3">Тип</th>
+                <th class="py-3 px-3">Рейтинг</th>
+                <th class="py-3 px-3">Лобби / Prime</th>
+                <th class="py-3 px-3">Трофеи</th>
+                <th class="py-3 px-3 text-right">Операции CRUD</th>
+              </tr>
+            </thead>
+            <tbody id="app-crud-table-body" class="divide-y divide-slate-800/60">
+              <!-- Dynamically populated by window.duoQuestApp -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. AUTH / LOGIN & REGISTRATION MODAL -->
+  <div id="login-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-md glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">🔐</span>
+          <div>
+            <h3 class="font-serif-header text-lg font-bold text-white">Аккаунт DuoQuest</h3>
+            <p class="text-[11px] text-slate-400">Вход или создание нового профиля</p>
+          </div>
+        </div>
+        <button id="btn-close-login" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <!-- Auth Tabs: Вход / Регистрация -->
+      <div class="flex items-center gap-2 border-b border-slate-800 pb-2">
+        <button id="btn-auth-tab-login" onclick="window.duoQuestApp.switchAuthTab('login')" class="tab-pill-btn active px-4 py-2 rounded-xl text-xs font-bold border border-transparent transition">
+          🔑 Вход
+        </button>
+        <button id="btn-auth-tab-register" onclick="window.duoQuestApp.switchAuthTab('register')" class="tab-pill-btn px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white border border-transparent transition">
+          ✨ Регистрация
+        </button>
+      </div>
+
+      <!-- Alert Message Box -->
+      <div id="auth-alert-box" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+
+      <!-- TAB 1: LOGIN FORM -->
+      <form id="form-auth-login" onsubmit="window.duoQuestApp.submitLogin(event)" class="space-y-3.5 text-xs">
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Имя пользователя (Логин):</label>
+          <input type="text" id="input-login-username" required placeholder="Например: LordCommander" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Пароль:</label>
+          <input type="password" id="input-login-password" required placeholder="Ваш пароль" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+        </div>
+
+        <button type="submit" class="w-full gold-glow-btn text-slate-950 font-extrabold py-3 rounded-xl text-xs shadow-lg transition">
+          Войти в аккаунт
+        </button>
+      </form>
+
+      <!-- TAB 2: REGISTRATION FORM (WITH DEFAULT CRITERIA) -->
+      <form id="form-auth-register" onsubmit="window.duoQuestApp.submitRegister(event)" class="hidden space-y-3.5 text-xs">
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Имя пользователя (Никнейм) *:</label>
+          <input type="text" id="input-register-username" required placeholder="От 3 символов" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Электронная почта (Email) *:</label>
+          <input type="email" id="input-register-email" required placeholder="name@domain.com" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Пароль *:</label>
+          <input type="password" id="input-register-password" required placeholder="Минимум 8 знаков, буква и цифра" oninput="window.duoQuestApp.checkPasswordStrength(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+          
+          <!-- Password strength bar -->
+          <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden mt-1.5">
+            <div id="pwd-strength-bar" class="h-full bg-red-500 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <div id="pwd-strength-label" class="text-[10px] text-slate-400 font-mono mt-0.5">Сложность пароля: не введен</div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Повторите пароль *:</label>
+          <input type="password" id="input-register-confirm" required placeholder="Повторите введенный пароль" oninput="window.duoQuestApp.checkPasswordMatch()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+          <div id="pwd-match-label" class="text-[10px] text-slate-400 font-mono mt-0.5"></div>
+        </div>
+
+        <!-- Password Requirements Checklist -->
+        <div class="p-3 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-1.5 text-[11px]">
+          <div class="font-bold text-slate-300 mb-1">Стандартные требования безопасности:</div>
+          <div id="req-len" class="flex items-center gap-2 text-slate-400">
+            <span class="font-mono">✕</span> <span>Минимум 8 символов</span>
+          </div>
+          <div id="req-digit" class="flex items-center gap-2 text-slate-400">
+            <span class="font-mono">✕</span> <span>Хотя бы одна цифра (0-9)</span>
+          </div>
+          <div id="req-alpha" class="flex items-center gap-2 text-slate-400">
+            <span class="font-mono">✕</span> <span>Хотя бы одна буква</span>
+          </div>
+          <div id="req-match" class="flex items-center gap-2 text-slate-400">
+            <span class="font-mono">✕</span> <span>Пароли полностью совпадают</span>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-submit-register" class="w-full gold-glow-btn text-slate-950 font-extrabold py-3 rounded-xl text-xs shadow-lg transition">
+          Зарегистрироваться в DuoQuest
+        </button>
+      </form>
+
+      <!-- Quick OAuth Providers -->
+      <div class="pt-3 border-t border-slate-800/80 space-y-2">
+        <div class="text-center text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Или быстрый вход через соцсети</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-provider="steam" class="btn-auth-provider py-2 px-3 rounded-xl bg-[#171a21] hover:bg-[#2a475e] text-white font-bold text-[11px] flex items-center justify-center gap-2 border border-slate-700 transition">
+            <span>🎮</span> <span>Steam</span>
+          </button>
+          <button data-provider="google" class="btn-auth-provider py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center justify-center gap-2 border border-slate-700 transition">
+            <span>🌐</span> <span>Google</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- 2. CREATE ADVANCED ROOM MODAL -->
+  <div id="create-room-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-serif-header text-lg font-bold text-white flex items-center gap-2">
+          <span>➕</span>
+          <span>Создать Ко-оп Лобби с настройками</span>
+        </h3>
+        <button id="btn-cancel-create-room" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form id="form-create-advanced-room" class="space-y-4 text-xs">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Название лобби:</label>
+          <input id="input-create-title" type="text" value="CS2 Premier 15k+ ELO (Нужен Prime)" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-white focus:border-amber-500 outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Игра / Контент:</label>
+            <select id="select-create-game" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-white focus:border-amber-500 outline-none">
+              {% for m in media_items %}
+                <option value="{{ m.id }}">{{ m.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Вместимость лобби:</label>
+            <select id="select-create-capacity" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-white focus:border-amber-500 outline-none">
+              <option value="2">2 игрока (Дуо)</option>
+              <option value="3">3 игрока (Трио)</option>
+              <option value="4">4 игрока (Пати)</option>
+              <option value="5" selected>5 игроков (CS2 / Dota 2 Полный стек)</option>
+              <option value="8">8 игроков (Большое лобби)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Режим игры:</label>
+          <input id="input-create-mode" type="text" value="Рейтинг Premier (Faceit / Matchmaking)" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2 text-white focus:border-amber-500 outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Приватность:</label>
+            <select id="select-create-privacy" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-white focus:border-amber-500 outline-none">
+              <option value="public">Открытое лобби</option>
+              <option value="friends">Только для друзей</option>
+              <option value="password">По паролю</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Пароль (если включен):</label>
+            <input id="input-create-password" type="text" placeholder="Необязательно" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+        </div>
+
+        <!-- Requirement Checkboxes -->
+        <div class="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-200">
+            <input id="check-create-prime" type="checkbox" checked class="w-4 h-4 rounded text-amber-500">
+            <span>🔒 Требовать CS2 Prime Status (проверка игроков)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-200">
+            <input id="check-create-mic" type="checkbox" checked class="w-4 h-4 rounded text-amber-500">
+            <span>🎙️ Наличие микрофона и голосового чата обязательно</span>
+          </label>
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button type="submit" class="flex-1 gold-glow-btn text-slate-950 font-extrabold py-3 rounded-xl text-xs">
+            Создать Лобби
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. IT'S A MATCH MODAL -->
+  <div id="match-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-md glass-panel-gold p-8 rounded-3xl border border-amber-500/50 shadow-2xl text-center space-y-6 animate-pulse-glow">
+      <div class="text-6xl animate-bounce">👑</div>
+      <div>
+        <h2 class="text-3xl font-black font-serif-header text-gold-gradient tracking-wide">IT'S A MATCH!</h2>
+        <p class="text-xs text-amber-200/80 mt-1 uppercase tracking-widest font-bold">Оба игрока сказали ДА!</p>
+      </div>
+
+      <div class="relative rounded-2xl overflow-hidden border border-amber-500/30 shadow-2xl max-h-56">
+        <img id="match-modal-poster" src="" class="w-full h-56 object-cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent"></div>
+        <div class="absolute bottom-3 left-4 right-4 text-left">
+          <h3 id="match-modal-title" class="text-lg font-bold font-serif-header text-white truncate"></h3>
+          <p id="match-modal-genres" class="text-xs text-amber-400"></p>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-amber-950/40 border border-amber-500/40 flex items-center justify-between">
+        <div class="text-left">
+          <div class="text-[10px] text-amber-400 uppercase font-bold">Награда в Тронный Зал</div>
+          <div id="match-modal-trophy" class="text-sm font-bold text-white">Золотой Клинок</div>
+        </div>
+        <span class="text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2.5 py-1 rounded-lg border border-emerald-500/30">РАЗБЛОКИРОВАНО</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-2">
+        <button id="btn-match-to-throne" class="gold-glow-btn text-slate-950 font-bold py-3 rounded-xl text-xs cursor-pointer">🏛️ В Тронный Зал</button>
+        <button id="btn-match-continue" class="bg-slate-800 text-slate-200 font-bold py-3 rounded-xl text-xs hover:bg-slate-700 transition cursor-pointer">Продолжить свайпы →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. PEDESTAL INSPECT MODAL -->
+  <div id="pedestal-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-slate-700/80 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span id="pedestal-inspect-slot" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30">Слот #1</span>
+          <span id="pedestal-inspect-status" class="px-3 py-1 rounded-full text-xs font-bold">✓ ОТКРЫТО</span>
+        </div>
+        <button id="btn-close-pedestal-modal" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <div class="flex items-start gap-4">
+        <div id="pedestal-inspect-emoji" class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-3xl shadow-inner flex-shrink-0">🗡️</div>
+        <div class="flex-1">
+          <div class="flex items-center gap-2">
+            <h3 id="pedestal-inspect-title" class="text-xl font-bold font-serif-header text-white"></h3>
+            <span id="pedestal-inspect-rarity" class="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">Легендарный</span>
+            <span id="pedestal-inspect-tier" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Золото</span>
+          </div>
+          <span id="pedestal-inspect-modelkey" class="text-xs font-mono text-slate-500 block mt-0.5">3D Модель: sword</span>
+          <p id="pedestal-inspect-condition" class="text-xs font-semibold text-amber-400 mt-1"></p>
+          <p id="pedestal-inspect-lore" class="text-xs text-slate-300 mt-2 leading-relaxed italic"></p>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center gap-4">
+        <img id="pedestal-inspect-mediaposter" src="" class="w-12 h-16 object-cover rounded-lg shadow">
+        <div class="flex-1 min-w-0">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Связанный тайтл</div>
+          <div id="pedestal-inspect-mediatitle" class="text-sm font-bold text-white truncate"></div>
+          <div id="pedestal-inspect-review" class="text-xs text-amber-400 mt-0.5"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <button id="btn-toggle-pedestal" class="px-4 py-2 rounded-xl text-xs font-bold transition">✨ Разблокировать артефакт</button>
+        <button onclick="document.getElementById('pedestal-modal').classList.add('hidden')" class="px-5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. USER SETTINGS & PRIVACY MODAL -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-2xl glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-5 max-h-[90vh] flex flex-col">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">⚙️</span>
+          <div>
+            <h3 class="font-serif-header text-lg font-bold text-white">Настройки пользователя</h3>
+            <p class="text-[11px] text-slate-400">Профиль, конфиденциальность и библиотека Steam</p>
+          </div>
+        </div>
+        <button id="btn-close-settings" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <!-- Settings Tabs (Profile, Privacy, Library) -->
+      <div class="flex items-center gap-2 border-b border-slate-800 pb-2">
+        <button id="btn-settings-tab-profile" class="tab-pill-btn active px-4 py-2 rounded-xl text-xs font-bold border border-transparent transition">
+          👤 Профиль
+        </button>
+        <button id="btn-settings-tab-privacy" class="tab-pill-btn px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white border border-transparent transition">
+          🔒 Приватность
+        </button>
+        <button id="btn-settings-tab-library" class="tab-pill-btn px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white border border-transparent transition">
+          🎮 Библиотека Игр & Prime
+        </button>
+      </div>
+
+      <!-- Tab Contents (Scrollable) -->
+      <div class="flex-1 overflow-y-auto pr-1 space-y-4 text-xs">
+        
+        <!-- TAB 1: PROFILE -->
+        <div id="settings-content-profile" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Никнейм игрока:</label>
+              <input id="settings-input-username" type="text" value="{{ current_user.username }}" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Персональный DuoQuest ID (Тег):</label>
+              <input type="text" value="#{{ current_user.tag_id }}" disabled class="w-full bg-slate-950 border border-slate-800/80 rounded-xl px-3.5 py-2.5 text-amber-400 font-mono font-bold cursor-not-allowed">
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">URL Аватара (или выберите пресет ниже):</label>
+            <input id="settings-input-avatar" type="text" value="{{ current_user.avatar_url }}" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+            
+            <div class="flex items-center gap-2.5 mt-2">
+              <span class="text-[10px] text-slate-400">Пресеты:</span>
+              <button type="button" onclick="document.getElementById('settings-input-avatar').value='https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=150'" class="w-8 h-8 rounded-lg overflow-hidden border border-slate-700 hover:border-amber-500">
+                <img src="https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=150" class="w-full h-full object-cover">
+              </button>
+              <button type="button" onclick="document.getElementById('settings-input-avatar').value='https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'" class="w-8 h-8 rounded-lg overflow-hidden border border-slate-700 hover:border-amber-500">
+                <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150" class="w-full h-full object-cover">
+              </button>
+              <button type="button" onclick="document.getElementById('settings-input-avatar').value='https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'" class="w-8 h-8 rounded-lg overflow-hidden border border-slate-700 hover:border-amber-500">
+                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150" class="w-full h-full object-cover">
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">О себе (Статус / Bio):</label>
+            <textarea id="settings-input-bio" rows="2" placeholder="Люблю ко-оп игры, CS2 Premier и сериалы на вечер..." class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">{{ current_user.bio|default:"" }}</textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Steam 64-bit ID:</label>
+              <input id="settings-input-steam" type="text" value="{{ current_user.steam_id }}" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white font-mono focus:border-amber-500 outline-none">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Discord Tag:</label>
+              <input id="settings-input-discord" type="text" value="{{ current_user.discord_tag }}" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Основная платформа:</label>
+              <select id="settings-select-platform" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+                <option value="PC / Steam" {% if current_user.platform == "PC / Steam" %}selected{% endif %}>PC / Steam</option>
+                <option value="PlayStation 5" {% if current_user.platform == "PlayStation 5" %}selected{% endif %}>PlayStation 5</option>
+                <option value="Xbox Series X" {% if current_user.platform == "Xbox Series X" %}selected{% endif %}>Xbox Series X</option>
+                <option value="Nintendo Switch" {% if current_user.platform == "Nintendo Switch" %}selected{% endif %}>Nintendo Switch</option>
+              </select>
+            </div>
+            <div class="flex items-center pt-5">
+              <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-200">
+                <input id="settings-check-mic" type="checkbox" {% if current_user.has_mic %}checked{% endif %} class="w-4 h-4 rounded text-amber-500">
+                <span>🎙️ Есть микрофон для голосовой связи</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button id="btn-save-profile" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-2.5 rounded-xl text-xs">
+              Сохранить Профиль
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: PRIVACY -->
+        <div id="settings-content-privacy" class="hidden space-y-4">
+          <div class="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-1">
+            <div class="font-bold text-white text-xs">🔒 Настройки приватности и видимости профиля</div>
+            <div class="text-[11px] text-slate-400">Управляйте тем, кто может просматривать ваш 3D Зал Трофеев, активность и отправлять инвайты.</div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Кто видит ваш 3D Зал Трофеев:</label>
+              <select id="privacy-select-hall" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+                <option value="public" {% if current_user.privacy_hall == "public" %}selected{% endif %}>🌐 Публичный — виден всем пользователям DuoQuest</option>
+                <option value="friends" {% if current_user.privacy_hall == "friends" %}selected{% endif %}>👥 Только друзьям из списка</option>
+                <option value="private" {% if current_user.privacy_hall == "private" %}selected{% endif %}>🔒 Приватный — только мне</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Кто может приглашать вас в лобби:</label>
+              <select id="privacy-select-invites" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+                <option value="all" {% if current_user.privacy_invites == "all" %}selected{% endif %}>Все пользователи</option>
+                <option value="friends" {% if current_user.privacy_invites == "friends" %}selected{% endif %}>Только друзья</option>
+                <option value="none" {% if current_user.privacy_invites == "none" %}selected{% endif %}>Запретить инвайты</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Отображение статуса в сети и текущей игры:</label>
+              <select id="privacy-select-status" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+                <option value="public" {% if current_user.privacy_status == "public" %}selected{% endif %}>Показывать всем</option>
+                <option value="friends" {% if current_user.privacy_status == "friends" %}selected{% endif %}>Только друзьям</option>
+                <option value="hidden" {% if current_user.privacy_status == "hidden" %}selected{% endif %}>Невидимка (скрывать онлайн)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Видимость библиотеки игр и трофеев:</label>
+              <select id="privacy-select-library" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:border-amber-500 outline-none">
+                <option value="public" {% if current_user.privacy_library == "public" %}selected{% endif %}>Открытая библиотека</option>
+                <option value="friends" {% if current_user.privacy_library == "friends" %}selected{% endif %}>Только для друзей</option>
+                <option value="private" {% if current_user.privacy_library == "private" %}selected{% endif %}>Скрытая библиотека</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button id="btn-save-privacy" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-2.5 rounded-xl text-xs">
+              Сохранить Приватность
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: GAME LIBRARY & PRIME -->
+        <div id="settings-content-library" class="hidden space-y-4">
+          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
+            <span class="text-xl">💡</span>
+            <div>
+              <div class="font-bold text-amber-300 text-xs">Проверка наличия игры и лицензии CS2 Prime</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">В DuoQuest при сборе пати система проверяет реальное наличие игры в библиотеке каждого участника лобби. Вы можете включать/выключать наличие игр для тестирования проверки!</div>
+            </div>
+          </div>
+
+          <div id="settings-library-list" class="space-y-2.5">
+            <!-- Populated dynamically via api_user_library -->
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 6. SHOP & DONATIONS MODAL (HALL UPGRADES & CURRENCY) -->
+  <div id="shop-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-2xl glass-panel p-6 rounded-3xl border border-amber-500/40 shadow-2xl space-y-5 max-h-[90vh] flex flex-col">
+      
+      <!-- Shop Header with Balances -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl">🛒</div>
+          <div>
+            <h3 class="font-serif-header text-lg font-bold text-white">Магазин улучшений</h3>
+            <p class="text-[11px] text-slate-400">Улучшения 3D зала, стили постаментов и пополнение валюты</p>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+          <div class="currency-pill flex items-center gap-1.5 px-3 py-1.5 rounded-xl">
+            <span class="text-amber-400 text-sm">🪙</span>
+            <span id="shop-modal-coins" class="text-xs font-mono font-black text-amber-300">{{ current_user.coins|default:"1250" }}</span>
+          </div>
+          <div class="currency-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl">
+            <span class="text-cyan-400 text-sm">💎</span>
+            <span id="shop-modal-crystals" class="text-xs font-mono font-black text-cyan-300">{{ current_user.crystals|default:"50" }}</span>
+          </div>
+          <button id="btn-close-shop" class="text-slate-400 hover:text-white text-lg ml-2">✕</button>
+        </div>
+      </div>
+
+      <!-- Shop Category Tabs -->
+      <div class="flex items-center gap-1.5 border-b border-slate-800 pb-2 overflow-x-auto">
+        <button id="btn-shop-tab-skins" class="tab-pill-btn active px-3 py-1.5 rounded-xl text-xs font-bold border border-transparent transition whitespace-nowrap">
+          🏰 Темы (💎)
+        </button>
+        <button id="btn-shop-tab-pedestals" class="tab-pill-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white border border-transparent transition whitespace-nowrap">
+          🏛️ Стили (🪙)
+        </button>
+        <button id="btn-shop-tab-particles" class="tab-pill-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white border border-transparent transition whitespace-nowrap">
+          ✨ Ауры (🪙)
+        </button>
+        <button id="btn-shop-tab-exchange" class="tab-pill-btn px-3 py-1.5 rounded-xl text-xs font-bold text-cyan-400 hover:text-cyan-300 border border-transparent transition whitespace-nowrap">
+          💱 Обменник
+        </button>
+        <button id="btn-shop-tab-topup" class="tab-pill-btn px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-400 hover:text-emerald-300 border border-transparent transition whitespace-nowrap">
+          💳 Пополнение
+        </button>
+      </div>
+
+      <!-- Shop Items Container -->
+      <div class="flex-1 overflow-y-auto pr-1">
+        <div id="shop-items-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+          <!-- Populated dynamically via api_shop_items -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 7. CRUD MEDIA ITEM MODAL (CREATE & UPDATE VIA ORM) -->
+  <div id="media-crud-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-2xl glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 id="media-crud-modal-title" class="font-serif-header text-lg font-bold text-white flex items-center gap-2">
+            <span>✨</span>
+            <span>Создание тайтла (Create via ORM)</span>
+          </h3>
+          <p id="media-crud-modal-sub" class="text-[11px] text-amber-400 font-mono">MediaItem.objects.create(...)</p>
+        </div>
+        <button id="btn-close-media-crud-modal" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form id="form-media-crud" class="space-y-4">
+        <input type="hidden" id="app-crud-id" value="">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+          <div class="sm:col-span-2 space-y-1">
+            <label class="font-bold text-slate-300">Название тайтла *</label>
+            <input type="text" id="app-crud-title" required placeholder="Например: Baldur's Gate 3, Интерстеллар" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Категория / Тип *</label>
+            <select id="app-crud-type" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+              <option value="games">Игра (games)</option>
+              <option value="movies">Фильм (movies)</option>
+              <option value="series">Сериал (series)</option>
+            </select>
+          </div>
+
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Рейтинг (1.0 - 10.0)</label>
+            <input type="number" step="0.1" min="1.0" max="10.0" id="app-crud-rating" value="8.5" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Жанры</label>
+            <input type="text" id="app-crud-genres" value="RPG / Action" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Год релиза</label>
+            <input type="number" id="app-crud-year" value="2024" min="1980" max="2030" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Длительность (мин)</label>
+            <input type="number" id="app-crud-duration" value="120" min="1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Макс. игроков в лобби</label>
+            <input type="number" id="app-crud-players" value="5" min="1" max="32" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="sm:col-span-2 space-y-1">
+            <label class="font-bold text-slate-300">Платформы</label>
+            <input type="text" id="app-crud-platforms" value="PC, PS5, Xbox Series X" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="sm:col-span-2 space-y-1">
+            <label class="font-bold text-slate-300">URL постера (изображение)</label>
+            <input type="url" id="app-crud-poster" placeholder="https://images.unsplash.com/..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="sm:col-span-2 space-y-1">
+            <label class="font-bold text-slate-300">Описание сюжета / лора</label>
+            <textarea id="app-crud-desc" rows="3" placeholder="Описание для карточки..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:border-amber-500 outline-none"></textarea>
+          </div>
+
+          <div class="flex items-center gap-6 sm:col-span-2 pt-1">
+            <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+              <input type="checkbox" id="app-crud-prime" class="rounded bg-slate-900 border-slate-700 text-amber-500">
+              <span>Требуется CS Prime лицензия</span>
+            </label>
+
+            <label id="app-crud-auto-trophies-wrap" class="flex items-center gap-2 cursor-pointer text-amber-300">
+              <input type="checkbox" id="app-crud-auto-trophies" checked class="rounded bg-slate-900 border-slate-700 text-amber-500">
+              <span>Создать 2 трофея через ORM</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <button type="button" id="btn-cancel-media-crud" class="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 transition">
+            Отмена
+          </button>
+          <button type="submit" id="btn-submit-media-crud" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-2 rounded-xl text-xs shadow-lg">
+            Сохранить через ORM
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. CRUD MEDIA DETAIL MODAL (READ VIA ORM) -->
+  <div id="media-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-serif-header text-base font-bold text-white flex items-center gap-2">
+          <span>👁️</span>
+          <span>Детали объекта (Read via Django ORM)</span>
+        </h3>
+        <button id="btn-close-media-detail-modal" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <div id="media-detail-modal-body" class="space-y-4 text-xs">
+        <!-- Dynamically injected -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. EDIT ROOM MODAL (UPDATE ROOM VIA ORM) -->
+  <div id="edit-room-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="relative w-full max-w-lg glass-panel p-6 rounded-3xl border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="font-serif-header text-base font-bold text-white flex items-center gap-2">
+            <span>✏️</span>
+            <span>Редактирование лобби (Room Update via ORM)</span>
+          </h3>
+          <p class="text-[11px] text-amber-400 font-mono">room = Room.objects.get(code=...); room.save()</p>
+        </div>
+        <button id="btn-close-edit-room-modal" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form id="form-edit-room" class="space-y-3.5 text-xs">
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Название лобби *</label>
+          <input type="text" id="edit-room-title" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Режим игры / Сессии</label>
+            <input type="text" id="edit-room-mode" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+
+          <div class="space-y-1">
+            <label class="font-bold text-slate-300">Макс. игроков</label>
+            <input type="number" id="edit-room-players" min="2" max="16" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="font-bold text-slate-300">Приватность</label>
+          <select id="edit-room-privacy" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+            <option value="public">Открытое лобби (Public)</option>
+            <option value="friends">Только для друзей (Friends)</option>
+            <option value="password">Защищено паролем (Password)</option>
+          </select>
+        </div>
+
+        <div id="edit-room-pwd-container" class="space-y-1 hidden">
+          <label class="font-bold text-slate-300">Пароль комнаты</label>
+          <input type="password" id="edit-room-password" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:border-amber-500 outline-none">
+        </div>
+
+        <div class="flex items-center gap-6 pt-2">
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input type="checkbox" id="edit-room-prime" class="rounded bg-slate-900 border-slate-700 text-amber-500">
+            <span>Требовать CS Prime</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+            <input type="checkbox" id="edit-room-mic" class="rounded bg-slate-900 border-slate-700 text-amber-500">
+            <span>Обязателен микрофон</span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <button type="button" id="btn-cancel-edit-room" class="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 transition">
+            Отмена
+          </button>
+          <button type="submit" class="gold-glow-btn text-slate-950 font-extrabold px-6 py-2 rounded-xl text-xs shadow-lg">
+            Обновить через Django ORM
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Local Vendor Scripts -->
+  <script src="{% static 'js/vendor/three.min.js' %}"></script>
+  <script src="{% static 'js/vendor/OrbitControls.js' %}"></script>
+  <script src="{% static 'js/vendor/confetti.min.js' %}"></script>
+  <script src="{% static 'js/vendor/lucide.min.js' %}"></script>
+
+  <!-- Application Logic & 3D Engine -->
+  <script src="{% static 'js/three-scene.js' %}"></script>
+  <script src="{% static 'js/app.js' %}"></script>
+
+  <script>
+    function startApp() {
+      if (window.duoQuestApp) return;
+      try {
+        const serverPedestals = {{ pedestals_json|safe }};
+        const serverUser = {{ current_user_json|safe }};
+        const serverFriends = {{ friends_json|safe }};
+        const serverRooms = {{ rooms_json|safe }};
+        const serverMedia = {{ media_json|safe }};
+        const serverShop = {{ shop_json|safe }};
+        const serverLibrary = {{ library_json|safe }};
+
+        window.duoQuestApp = new DuoQuestApp({
+          currentUser: serverUser,
+          friends: serverFriends,
+          pedestals: serverPedestals,
+          rooms: serverRooms,
+          mediaItems: serverMedia,
+          shopItems: serverShop,
+          userLibrary: serverLibrary,
+          defaultRoomCode: '{{ default_room_code }}'
+        });
+      } catch (err) {
+        console.error("DuoQuest initialization error:", err);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+</body>
+</html>
+

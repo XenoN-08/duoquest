@@ -1,0 +1,505 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Лабораторная работа: Session и Cookies в Django — DuoQuest</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/theme-config.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <style>
+    .font-mono-code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .neon-glow-cyan { text-shadow: none; }
+    .neon-glow-amber { text-shadow: none; }
+    .neon-border-cyan { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
+  </style>
+</head>
+<body class="bg-[#05070c] text-slate-100 min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+  <div class="w-full max-w-6xl space-y-8">
+    
+    <!-- TOP NAVIGATION BAR -->
+    <header class="flex flex-wrap items-center justify-between gap-4 bg-slate-900/80 border border-cyan-500/30 p-5 rounded-3xl backdrop-blur-xl shadow-2xl">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-2xl shadow-[0_0_20px_rgba(6,182,212,0.4)]">
+          🍪
+        </div>
+        <div>
+          <h1 class="text-xl md:text-2xl font-black text-cyan-400 font-serif-header flex items-center gap-2">
+            Session & Cookies Dashboard
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-500/40 font-mono">Django 5.x</span>
+          </h1>
+          <p class="text-xs text-slate-400">Лабораторная работа: Работа с Session и Cookies в Web-фреймворке Django</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          🏠 Главная
+        </a>
+        <a href="/crud/" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          📦 CRUD ORM
+        </a>
+        <a href="/guide/" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          📖 Архитектура
+        </a>
+      </div>
+    </header>
+
+    <!-- LIVE NOTIFICATION TOAST (JS) -->
+    <div id="toastNotification" class="hidden p-4 rounded-2xl border transition-all duration-300 flex items-center justify-between shadow-xl">
+      <div class="flex items-center gap-3">
+        <span id="toastIcon" class="text-xl">✨</span>
+        <span id="toastText" class="text-sm font-medium"></span>
+      </div>
+      <button onclick="document.getElementById('toastNotification').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">✕</button>
+    </div>
+
+    <!-- 1. SYSTEM METRICS & CONFIGURATION SUMMARY -->
+    <section class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-cyan-500/20 backdrop-blur space-y-1">
+        <div class="text-[11px] uppercase tracking-wider text-cyan-400 font-bold">Сессионный движок</div>
+        <div class="text-lg font-black text-white font-mono break-all">{{ session_engine }}</div>
+        <p class="text-[11px] text-slate-400">Хранение в таблице <code class="text-cyan-300">django_session</code></p>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-cyan-500/20 backdrop-blur space-y-1">
+        <div class="text-[11px] uppercase tracking-wider text-amber-400 font-bold">Счётчик визитов сессии</div>
+        <div class="text-3xl font-black text-amber-400 font-mono" id="visitCountBadge">{{ visits }}</div>
+        <p class="text-[11px] text-slate-400">Инкрементируется через <code class="text-amber-300">request.session</code></p>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-cyan-500/20 backdrop-blur space-y-1">
+        <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold">Session Cookie Key</div>
+        <div class="text-sm font-black text-emerald-300 font-mono break-all" id="sessionKeyDisplay">{{ session_key|default:"Генерируется..." }}</div>
+        <p class="text-[11px] text-slate-400">Имя куки: <code class="text-emerald-300">{{ session_cookie_name }}</code></p>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-cyan-500/20 backdrop-blur space-y-1">
+        <div class="text-[11px] uppercase tracking-wider text-purple-400 font-bold">Срок жизни Cookie (TTL)</div>
+        <div class="text-lg font-black text-purple-300 font-mono" id="expiryAgeBadge">{{ expiry_age }} сек</div>
+        <p class="text-[11px] text-slate-400">Истекает: <span id="expireDateBadge" class="text-slate-300">{{ expire_date|date:"d.m.Y H:i:s"|default:"По закрытию" }}</span></p>
+      </div>
+    </section>
+
+    <!-- 2. MAIN 2-COLUMN SECTION: COOKIES vs SESSIONS -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      
+      <!-- LEFT COLUMN: HTTP COOKIES (request.COOKIES & response.set_cookie) -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 backdrop-blur-xl shadow-xl space-y-6">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🍪</span>
+            <h2 class="text-lg font-bold text-cyan-300">1. HTTP Cookies (<code class="text-xs text-cyan-400">request.COOKIES</code>)</h2>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-cyan-950/60 text-cyan-300 border border-cyan-800">Клиент / Браузер</span>
+        </div>
+
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Cookies передаются браузером в HTTP-заголовке <code class="text-cyan-300">Cookie: key=value</code> и считываются на сервере через словарь <code class="text-amber-300">request.COOKIES</code>. Устанавливаются и удаляются сервером через заголовок ответа <code class="text-cyan-300">Set-Cookie</code> методами <code class="text-cyan-300">response.set_cookie()</code> и <code class="text-cyan-300">response.delete_cookie()</code>.
+        </p>
+
+        <!-- Current Cookies Table -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <span>Активные Cookies в запросе ({{ cookies_list|length }} шт.)</span>
+            <button onclick="location.reload()" class="text-[11px] text-cyan-400 hover:underline">Обновить ↻</button>
+          </div>
+          <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/80">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="p-3">Ключ (Key)</th>
+                  <th class="p-3">Значение (Value)</th>
+                  <th class="p-3 text-right">Действие</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800 font-mono text-[11px]">
+                {% for c in cookies_list %}
+                <tr class="hover:bg-slate-900/50 transition">
+                  <td class="p-3 font-bold {% if c.is_session %}text-emerald-400{% elif c.is_csrf %}text-amber-400{% else %}text-cyan-300{% endif %}">
+                    {{ c.name }}
+                    {% if c.is_session %}<span class="text-[9px] ml-1 bg-emerald-950 text-emerald-300 px-1 py-0.5 rounded border border-emerald-700">SESSION</span>{% endif %}
+                    {% if c.is_csrf %}<span class="text-[9px] ml-1 bg-amber-950 text-amber-300 px-1 py-0.5 rounded border border-amber-700">CSRF</span>{% endif %}
+                  </td>
+                  <td class="p-3 text-slate-300 max-w-[180px] truncate" title="{{ c.value }}">{{ c.value }}</td>
+                  <td class="p-3 text-right">
+                    {% if not c.is_session and not c.is_csrf %}
+                    <button onclick="deleteCookie('{{ c.name }}')" class="px-2 py-1 rounded bg-red-950/60 hover:bg-red-800 text-red-300 border border-red-700 text-[10px] transition">
+                      Удалить
+                    </button>
+                    {% else %}
+                    <span class="text-[10px] text-slate-500">Системная</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="3" class="p-4 text-center text-slate-500">Cookies отсутствуют</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Quick Theme Cookie Switcher -->
+        <div class="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 space-y-3">
+          <div class="text-xs font-bold text-cyan-300 flex items-center justify-between">
+            <span>🎨 Быстрый тест: Cookie темы оформления (dq_theme)</span>
+            <span class="text-xs font-mono text-cyan-400">Текущая: {{ theme }}</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button onclick="setQuickCookie('dq_theme', 'cyberpunk')" class="px-3 py-2 rounded-xl text-xs font-bold bg-cyan-900/40 hover:bg-cyan-800 text-cyan-200 border border-cyan-600 transition">
+              ⚡ Cyberpunk
+            </button>
+            <button onclick="setQuickCookie('dq_theme', 'synthwave')" class="px-3 py-2 rounded-xl text-xs font-bold bg-purple-900/40 hover:bg-purple-800 text-purple-200 border border-purple-600 transition">
+              🌆 Synthwave
+            </button>
+            <button onclick="setQuickCookie('dq_theme', 'dark_obsidian')" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">
+              🌑 Obsidian
+            </button>
+            <button onclick="setQuickCookie('dq_theme', 'gold_royale')" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-900/40 hover:bg-amber-800 text-amber-200 border border-amber-600 transition">
+              👑 Gold
+            </button>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button onclick="setQuickCookie('cookie_consent', 'accepted')" class="flex-1 py-1.5 px-3 rounded-lg text-xs bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-600 transition">
+              ✓ Установить cookie_consent=accepted
+            </button>
+            <button onclick="deleteCookie('cookie_consent')" class="py-1.5 px-3 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 transition">
+              Сброс
+            </button>
+          </div>
+        </div>
+
+        <!-- Custom Cookie Form -->
+        <form onsubmit="handleCustomCookieSubmit(event)" class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+          <div class="text-xs font-bold text-slate-300">🛠️ Установка произвольной Cookie (response.set_cookie)</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <input type="text" id="customCookieKey" placeholder="Имя (например, user_city)" required class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-cyan-500">
+            <input type="text" id="customCookieVal" placeholder="Значение (например, Almaty)" required class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-cyan-500">
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <label class="flex items-center gap-2 text-slate-400">
+              <input type="checkbox" id="customCookieHttpOnly" class="rounded bg-slate-900 border-slate-700 text-cyan-500">
+              <span>HttpOnly (Защита от XSS)</span>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold transition">
+              Установить Cookie
+            </button>
+          </div>
+        </form>
+
+      </section>
+
+      <!-- RIGHT COLUMN: DJANGO SESSIONS (request.session) -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 backdrop-blur-xl shadow-xl space-y-6">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🗄️</span>
+            <h2 class="text-lg font-bold text-amber-300">2. Django Sessions (<code class="text-xs text-amber-400">request.session</code>)</h2>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-amber-950/60 text-amber-300 border border-amber-800">Сервер / БД SQLite</span>
+        </div>
+
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Сессии хранят состояние пользователя на стороне сервера (в таблице <code class="text-amber-300">django_session</code>). Клиенту отправляется только защищённый криптографический идентификатор <code class="text-emerald-400">sessionid</code>. Это обеспечивает безопасность чувствительных данных.
+        </p>
+
+        <!-- Live Session Key-Value Contents -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <span>Словарь сессии (request.session)</span>
+            <span class="text-[11px] text-amber-400 font-mono">Keys: {{ session_data_dict.keys|length }}</span>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 font-mono text-xs overflow-x-auto">
+            <pre id="sessionDataPre" class="text-emerald-400">{{ session_data_dict|pprint }}</pre>
+          </div>
+        </div>
+
+        <!-- Session Interactive Actions -->
+        <div class="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 space-y-3">
+          <div class="text-xs font-bold text-amber-300">⚙️ Интерактивные действия над сессией:</div>
+          
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="performSessionAction('increment_visits')" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-900/40 hover:bg-amber-800 text-amber-200 border border-amber-600 transition flex items-center justify-center gap-1">
+              ➕ Инкремент счётчика (+1)
+            </button>
+            <button onclick="performSessionAction('reset_visits')" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              🔄 Сброс счётчика (0)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="performSessionAction('add_recent_game', {title: 'The Witcher 3: Wild Hunt', genre: 'Open World RPG'})" class="px-3 py-2 rounded-xl text-xs font-bold bg-purple-900/40 hover:bg-purple-800 text-purple-200 border border-purple-600 transition">
+              🎮 Добавить Ведьмак 3 (modified=True)
+            </button>
+            <button onclick="performSessionAction('clear_recent_games')" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              🗑️ Очистить список недавних
+            </button>
+          </div>
+
+          <!-- Session Lifespan TTL Control -->
+          <div class="pt-2 border-t border-slate-800/80 space-y-2">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Управление временем жизни (set_expiry):</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="performSessionAction('set_expiry', {mode: 'browser_close'})" class="p-2 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                🚪 До закрытия окна (0)
+              </button>
+              <button onclick="performSessionAction('set_expiry', {mode: 'one_hour'})" class="p-2 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                ⏱️ 1 час (3600с)
+              </button>
+              <button onclick="performSessionAction('set_expiry', {mode: 'two_weeks'})" class="p-2 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                📅 14 дней (Default)
+              </button>
+            </div>
+          </div>
+
+          <!-- Complete Flush Button -->
+          <div class="pt-2 border-t border-slate-800/80">
+            <button onclick="performSessionAction('flush_session')" class="w-full py-2.5 px-4 rounded-xl text-xs font-black bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-600 shadow-[0_0_15px_rgba(239,68,68,0.25)] transition flex items-center justify-center gap-2">
+              💥 Полный сброс сессии (request.session.flush())
+            </button>
+            <p class="text-[10px] text-slate-500 text-center mt-1">Удаляет сессионную запись из SQLite и очищает куку duoquest_sessionid</p>
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+
+    <!-- 3. DATABASE STORAGE INSPECTION (django_session table) -->
+    <section class="bg-slate-900/80 border border-emerald-500/30 rounded-3xl p-6 backdrop-blur-xl shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🔍</span>
+          <h2 class="text-lg font-bold text-emerald-300">3. Анализ хранения сессий в БД (Таблица <code class="text-xs text-emerald-400">django_session</code>)</h2>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-800 font-mono">SQLite3 DB</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+        
+        <!-- Left: Raw Encoded String in DB -->
+        <div class="space-y-2">
+          <div class="font-bold text-slate-300 flex items-center justify-between">
+            <span>🔒 Зашифрованная строка в БД (поле session_data):</span>
+            <span class="text-[10px] text-slate-500 font-mono">Base64 + HMAC-SHA256</span>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-xs text-amber-300/90 break-all leading-relaxed max-h-40 overflow-y-auto">
+            <span id="rawDbDataDisplay">{{ raw_session_data }}</span>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Django подписывает данные секретным ключом <code class="text-cyan-300">SECRET_KEY</code>, защищая от подделки клиентом даже при хранении на диске.
+          </p>
+        </div>
+
+        <!-- Right: Decoded Dictionary -->
+        <div class="space-y-2">
+          <div class="font-bold text-slate-300 flex items-center justify-between">
+            <span>🔓 Программное декодирование (Session.get_decoded()):</span>
+            <span class="text-[10px] text-emerald-400 font-mono">Python Dict</span>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-xs text-emerald-400 leading-relaxed max-h-40 overflow-y-auto">
+            <pre id="decodedDbDataDisplay">{{ decoded_session_data|pprint }}</pre>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Вызов ORM-метода <code class="text-emerald-400">Session.objects.get(session_key=...).get_decoded()</code> распаковывает и проверяет сигнатуру данных.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 4. CODE IMPLEMENTATION REFERENCE GUIDE -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 backdrop-blur-xl shadow-xl space-y-4">
+      <div class="flex items-center gap-2 border-b border-slate-800 pb-4">
+        <span class="text-2xl">📝</span>
+        <h2 class="text-lg font-bold text-white">4. Ключевые фрагменты реализации в коде</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="text-cyan-400 font-bold font-sans">1. Установка и удаление Cookies (HTTP Response):</div>
+          <pre class="text-slate-300 overflow-x-auto text-[11px]">
+# Установка Cookie с защитными параметрами
+response = HttpResponse(...)
+response.set_cookie(
+    key='dq_theme',
+    value='cyberpunk',
+    max_age=30 * 86400, # 30 дней
+    httponly=False,     # True для безопасности
+    samesite='Lax'
+)
+
+# Удаление Cookie
+response.delete_cookie('dq_theme')</pre>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="text-amber-400 font-bold font-sans">2. Запись в сессию и флаг modified = True:</div>
+          <pre class="text-slate-300 overflow-x-auto text-[11px]">
+# Инкремент счётчика
+request.session['visit_count'] = (
+    request.session.get('visit_count', 0) + 1
+)
+
+# Изменение списков/словарей внутри сессии:
+recent = request.session.get('recently_viewed_games', [])
+recent.append({'title': 'Cyberpunk 2077'})
+request.session['recently_viewed_games'] = recent
+# ОБЯЗАТЕЛЬНО уведомить Django о мутации:
+request.session.modified = True</pre>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="text-purple-400 font-bold font-sans">3. Управление жизненным циклом (set_expiry):</div>
+          <pre class="text-slate-300 overflow-x-auto text-[11px]">
+# Сессия до закрытия браузера
+request.session.set_expiry(0)
+
+# Сессия на фиксированное время (в секундах)
+request.session.set_expiry(3600) # 1 час
+
+# Сброс к системному значению SESSION_COOKIE_AGE
+request.session.set_expiry(None)</pre>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="text-red-400 font-bold font-sans">4. Полное уничтожение сессии (flush):</div>
+          <pre class="text-slate-300 overflow-x-auto text-[11px]">
+# Полная очистка сессии:
+# - Удаляет сессию из базы данных
+# - Удаляет сессионную cookie клиента
+# - Защищает от атаки Session Fixation
+request.session.flush()</pre>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- JAVASCRIPT LOGIC FOR REAL-TIME INTERACTION -->
+  <script>
+    function showToast(text, isError = false) {
+      const toast = document.getElementById('toastNotification');
+      const toastText = document.getElementById('toastText');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastText.innerText = text;
+      toastIcon.innerText = isError ? '❌' : '✅';
+      
+      toast.className = isError 
+        ? 'p-4 rounded-2xl border border-red-500/50 bg-red-950/90 text-red-200 flex items-center justify-between shadow-xl'
+        : 'p-4 rounded-2xl border border-emerald-500/50 bg-emerald-950/90 text-emerald-200 flex items-center justify-between shadow-xl';
+
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 5000);
+    }
+
+    async function setQuickCookie(key, value) {
+      try {
+        const res = await fetch('/api/cookies/set/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({key, value, max_age: 2592000, httponly: false, samesite: 'Lax'})
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          showToast(data.message);
+          setTimeout(() => location.reload(), 800);
+        } else {
+          showToast(data.message, true);
+        }
+      } catch (err) {
+        showToast('Ошибка установки cookie: ' + err, true);
+      }
+    }
+
+    async function deleteCookie(key) {
+      try {
+        const res = await fetch('/api/cookies/delete/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({key})
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          showToast(data.message);
+          setTimeout(() => location.reload(), 800);
+        } else {
+          showToast(data.message, true);
+        }
+      } catch (err) {
+        showToast('Ошибка удаления cookie: ' + err, true);
+      }
+    }
+
+    async function handleCustomCookieSubmit(event) {
+      event.preventDefault();
+      const key = document.getElementById('customCookieKey').value;
+      const value = document.getElementById('customCookieVal').value;
+      const httponly = document.getElementById('customCookieHttpOnly').checked;
+
+      try {
+        const res = await fetch('/api/cookies/set/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({key, value, max_age: 1209600, httponly, samesite: 'Lax'})
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          showToast(data.message);
+          setTimeout(() => location.reload(), 800);
+        } else {
+          showToast(data.message, true);
+        }
+      } catch (err) {
+        showToast('Ошибка отправки: ' + err, true);
+      }
+    }
+
+    async function performSessionAction(action, extraData = {}) {
+      try {
+        const payload = Object.assign({action}, extraData);
+        const res = await fetch('/api/sessions/action/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          showToast(data.message);
+          // Обновление элементов интерфейса без полной перезагрузки
+          if (data.session_data) {
+            document.getElementById('sessionDataPre').innerText = JSON.stringify(data.session_data, null, 2);
+            if (data.session_data.visit_count !== undefined) {
+              document.getElementById('visitCountBadge').innerText = data.session_data.visit_count;
+            }
+          }
+          if (data.session_key) {
+            document.getElementById('sessionKeyDisplay').innerText = data.session_key;
+          }
+          if (data.raw_db_data) {
+            document.getElementById('rawDbDataDisplay').innerText = data.raw_db_data;
+          }
+          if (data.decoded_db_data) {
+            document.getElementById('decodedDbDataDisplay').innerText = JSON.stringify(data.decoded_db_data, null, 2);
+          }
+          if (data.expiry_age !== undefined) {
+            document.getElementById('expiryAgeBadge').innerText = data.expiry_age + ' сек';
+          }
+          if (action === 'flush_session') {
+            setTimeout(() => location.reload(), 1200);
+          }
+        } else {
+          showToast(data.message, true);
+        }
+      } catch (err) {
+        showToast('Ошибка запроса сессии: ' + err, true);
+      }
+    }
+  </script>
+</body>
+</html>
